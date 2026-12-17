@@ -821,8 +821,12 @@
 
       <div class="card filter-bar">
         <div class="search-row">
-          <input id="ownedSearch" class="input" type="search" placeholder="소장 도서 검색 (띄어쓰기 무시)">
-          <button class="btn primary" id="btnAddOwned">+ 책 등록</button>
+          <input id="ownedSearch" class="input" type="search" placeholder="소장 도서 검색 (띄어쓰기 무시)" style="min-width:0;">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+          <button class="btn primary sm" id="btnAddOwned" style="white-space:nowrap;">+ 책 등록</button>
+          <button class="btn sm" id="btnShelfScan" style="white-space:nowrap;">📷 책장사진</button>
+          <button class="btn sm" id="btnBarcodeScan" style="white-space:nowrap;">🏷️ 바코드</button>
         </div>
         <div class="filter-row">
           <select id="ownedStatus" class="select">
@@ -898,6 +902,16 @@
 <!-- Add Book Modal -->
 <div class="modal-backdrop" id="addModal">
   <div class="modal" id="addModalBody"></div>
+</div>
+
+<!-- Bookshelf Photo Batch Scan Modal -->
+<div class="modal-backdrop" id="shelfScanModal">
+  <div class="modal" id="shelfScanModalBody"></div>
+</div>
+
+<!-- Barcode Scan Modal -->
+<div class="modal-backdrop" id="barcodeModal">
+  <div class="modal" id="barcodeModalBody"></div>
 </div>
 
 <!-- Google Sheets Sync Modal -->
@@ -1798,6 +1812,401 @@ document.getElementById('ownedFormat').onchange = e => { state.ownedFormat = e.t
 document.getElementById('ownedSearch').oninput = e => { state.ownedQuery = e.target.value; renderOwnedTab(); };
 document.getElementById('btnAddLog').onclick = () => openAddModal('log');
 document.getElementById('btnAddOwned').onclick = () => openAddModal('owned');
+document.getElementById('btnShelfScan').onclick = () => openShelfScanModal();
+document.getElementById('btnBarcodeScan').onclick = () => openBarcodeModal();
+
+let barcodeState = { isbn: '', busy: false, error: '', book: null };
+
+function openBarcodeModal() {
+  const body = document.getElementById('barcodeModalBody');
+  const b = barcodeState.book;
+  body.innerHTML = `
+    <div class="modal-head">
+      <h3 class="modal-title">🏷️ 바코드로 책 등록</h3>
+      <button class="btn sm" onclick="closeModal('barcodeModal')">닫기</button>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-2);margin:0;">
+      책 뒷면의 ISBN 바코드를 찍어 올리거나, 바코드 아래 숫자(13자리)를 입력하면 책 정보를 찾아 등록해요.
+    </p>
+    <div>
+      <label class="btn primary" style="width:100%;cursor:pointer;position:relative;">
+        📷 바코드 사진 찍기 / 고르기
+        <input type="file" accept="image/*" capture="environment" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleBarcodePhoto(this)">
+      </label>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <input id="barcodeIsbnInput" class="input" type="tel" placeholder="ISBN 13자리 (예: 9788936434267)" value="${esc(barcodeState.isbn)}" style="min-width:0;">
+      <button type="button" class="btn sm primary" style="white-space:nowrap;" ${barcodeState.busy?'disabled':''} onclick="lookupIsbn()">${barcodeState.busy?'조회중...':'조회'}</button>
+    </div>
+    ${barcodeState.error ? `<div style="font-size:12px;color:var(--danger);">${esc(barcodeState.error)}</div>` : ''}
+    ${b ? `
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:12px;font-weight:700;color:var(--green);">✅ 도서 정보를 찾았어요! 확인 후 등록해 주세요.</div>
+        <div><label class="field-lbl">제목</label><input id="bcTitle" class="input" value="${esc(b.title)}"></div>
+        <div class="filter-row">
+          <div><label class="field-lbl">저자</label><input id="bcAuthor" class="input" value="${esc(b.author)}"></div>
+          <div><label class="field-lbl">장르</label><input id="bcGenre" class="input" value="${esc(b.genre)}"></div>
+        </div>
+        <div class="filter-row">
+          <div><label class="field-lbl">페이지</label><input id="bcPages" class="input" type="number" value="${b.pages||240}"></div>
+          <div><label class="field-lbl">서재</label><select id="bcShelf" class="select"><option value="mine" ${state.ownedShelf==='mine'?'selected':''}>내 서재</option><option value="family" ${state.ownedShelf==='family'?'selected':''}>가족/아이들 서재</option></select></div>
+        </div>
+        <button type="button" class="btn primary" onclick="commitBarcodeBook()">📚 서재에 등록하기</button>
+      </div>
+    ` : ''}
+  `;
+  document.getElementById('barcodeModal').classList.add('open');
+}
+
+function loadZXing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    s.onload = () => resolve(window.ZXing);
+    s.onerror = () => reject(new Error('바코드 리더를 불러오지 못했어요.'));
+    document.head.appendChild(s);
+  });
+}
+
+window.handleBarcodePhoto = async function(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  barcodeState.busy = true;
+  barcodeState.error = '';
+  barcodeState.book = null;
+  openBarcodeModal();
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = imgUrl; });
+    let code = '';
+    if ('BarcodeDetector' in window) {
+      try {
+        const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8'] });
+        const found = await det.detect(img);
+        if (found?.length) code = found[0].rawValue;
+      } catch (e) {}
+    }
+    if (!code) {
+      try {
+        const ZX = await loadZXing();
+        const reader = new ZX.BrowserMultiFormatReader();
+        const res = await reader.decodeFromImageElement(img);
+        if (res?.text) code = res.text;
+      } catch (e) {}
+    }
+    if (!code) {
+      const key = localStorage.getItem('lib_gemini_key_v1') || '';
+      if (key) {
+        const maxW = 1000, scale = Math.min(1, maxW / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: '이 이미지의 ISBN 바코드 숫자(10자리 또는 13자리)만 정확히 출력하세요. 다른 글자는 쓰지 마세요.' }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }] })
+        });
+        const d = await r.json();
+        const txt = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+        const m = txt.replace(/[^0-9Xx]/g, '').match(/(97[89]\d{10}|\d{9}[\dXx])/);
+        if (m) code = m[1];
+      }
+    }
+    URL.revokeObjectURL(imgUrl);
+    if (!code) {
+      barcodeState.busy = false;
+      barcodeState.error = '사진에서 바코드를 못 읽었어요. 밝은 곳에서 바코드만 가까이 찍거나 아래에 숫자 13자리를 직접 입력해 주세요.';
+      openBarcodeModal();
+      return;
+    }
+    barcodeState.isbn = code.replace(/[^0-9Xx]/g, '');
+    await lookupIsbn(barcodeState.isbn);
+  } catch (err) {
+    barcodeState.busy = false;
+    barcodeState.error = err.message || '바코드 인식 중 오류가 났어요.';
+    openBarcodeModal();
+  }
+};
+
+window.lookupIsbn = async function(forcedIsbn) {
+  const raw = (forcedIsbn || document.getElementById('barcodeIsbnInput')?.value || '').replace(/[^0-9Xx]/g, '');
+  if (!raw || raw.length < 10) {
+    barcodeState.error = 'ISBN 10자리 또는 13자리를 입력해 주세요.';
+    openBarcodeModal();
+    return;
+  }
+  barcodeState.isbn = raw;
+  barcodeState.busy = true;
+  barcodeState.error = '';
+  barcodeState.book = null;
+  openBarcodeModal();
+  try {
+    let found = null;
+    try {
+      const r1 = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(raw)}`);
+      const d1 = await r1.json();
+      const v = d1.items?.[0]?.volumeInfo;
+      if (v?.title) {
+        found = {
+          title: v.title,
+          author: (v.authors || []).join(', ') || '미상',
+          genre: (v.categories || [])[0] || '일반',
+          pages: Number(v.pageCount) || 240
+        };
+      }
+    } catch (e) {}
+    if (!found) {
+      try {
+        const r2 = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(raw)}&format=json&jscmd=data`);
+        const d2 = await r2.json();
+        const ob = d2[`ISBN:${raw}`];
+        if (ob?.title) {
+          found = {
+            title: ob.title,
+            author: (ob.authors || []).map(a => a.name).join(', ') || '미상',
+            genre: (ob.subjects || [])[0]?.name || '일반',
+            pages: Number(ob.number_of_pages) || 240
+          };
+        }
+      } catch (e) {}
+    }
+    barcodeState.busy = false;
+    if (!found) {
+      barcodeState.book = { title: '', author: '미상', genre: '일반', pages: 240 };
+      barcodeState.error = `ISBN(${raw})을 읽었지만 공개 도서 DB에 등록되지 않은 국내 신간/절판 도서일 수 있어요. 제목만 입력해 바로 등록할 수 있어요.`;
+    } else {
+      barcodeState.book = found;
+    }
+    openBarcodeModal();
+  } catch (e) {
+    barcodeState.busy = false;
+    barcodeState.error = '도서 정보 조회 중 오류가 났어요.';
+    openBarcodeModal();
+  }
+};
+
+window.commitBarcodeBook = function() {
+  const title = document.getElementById('bcTitle')?.value.trim();
+  if (!title) { toast('책 제목을 입력해 주세요.'); return; }
+  const author = document.getElementById('bcAuthor')?.value.trim() || '미상';
+  const genre = document.getElementById('bcGenre')?.value.trim() || '일반';
+  const pages = Number(document.getElementById('bcPages')?.value) || 240;
+  const shelf = document.getElementById('bcShelf')?.value || 'mine';
+  state.owned.unshift({
+    id: 'b_' + Date.now(),
+    title, author, genre, format: '종이책', pages, heightMm: 205,
+    shelf, status: 'unread',
+    color: COLORS[state.owned.length % COLORS.length],
+    recommendReason: `ISBN(${barcodeState.isbn}) 바코드로 등록한 책이에요.`
+  });
+  saveOwned();
+  barcodeState = { isbn: '', busy: false, error: '', book: null };
+  closeModal('barcodeModal');
+  renderAll();
+  toast('바코드로 책을 등록했어요!');
+};
+
+let scanState = { dataUrl: '', items: [], busy: false, error: '' };
+
+function openShelfScanModal() {
+  const savedKey = localStorage.getItem('lib_gemini_key_v1') || '';
+  const body = document.getElementById('shelfScanModalBody');
+  body.innerHTML = `
+    <div class="modal-head">
+      <h3 class="modal-title">📷 책장 사진으로 여러 권 등록</h3>
+      <button class="btn sm" onclick="closeModal('shelfScanModal')">닫기</button>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-2);margin:0;">
+      책이 여러 권 꽂힌 책장을 찍어 올리면 책등 제목을 읽어 한 번에 서재에 등록해 줘요.
+    </p>
+    <div class="filter-row">
+      <div>
+        <label class="field-lbl">등록할 서재</label>
+        <select id="scanShelfTarget" class="select">
+          <option value="mine" ${state.ownedShelf==='mine'?'selected':''}>내 서재</option>
+          <option value="family" ${state.ownedShelf==='family'?'selected':''}>가족/아이들 서재</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-lbl">초기 상태</label>
+        <select id="scanStatusTarget" class="select">
+          <option value="unread">미독</option>
+          <option value="reading">읽는중</option>
+          <option value="done">읽음</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label class="btn primary" style="width:100%;cursor:pointer;position:relative;">
+        📷 책장 사진 찍기 / 고르기
+        <input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleShelfPhotoPick(this)">
+      </label>
+    </div>
+    ${scanState.dataUrl ? `
+      <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;max-height:180px;background:var(--surface-2);text-align:center;">
+        <img src="${scanState.dataUrl}" style="max-width:100%;max-height:180px;object-fit:contain;display:block;margin:0 auto;">
+      </div>
+    ` : ''}
+    <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+      <label class="field-lbl" style="margin:0;">자동 인식용 Gemini 무료 API 키 (내 폰에만 저장)</label>
+      <div style="display:flex;gap:6px;">
+        <input id="scanApiKey" class="input" type="password" placeholder="AIza... (aistudio.google.com 무료 발급)" value="${esc(savedKey)}" style="min-width:0;">
+        <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveGeminiKey()">키 저장</button>
+      </div>
+      <button type="button" class="btn green" id="btnRunShelfScan" ${(!scanState.dataUrl || scanState.busy) ? 'disabled style="opacity:.5;"' : ''} onclick="runShelfScan()">
+        ${scanState.busy ? '⏳ 책등 읽는 중...' : '✨ 사진에서 책 목록 자동 인식'}
+      </button>
+      ${scanState.error ? `<div style="font-size:12px;color:var(--danger);">${esc(scanState.error)}</div>` : ''}
+    </div>
+    ${scanState.items.length ? `
+      <div>
+        <div class="card-title" style="margin-bottom:6px;">
+          <span>📚 인식된 책 (${scanState.items.length}권)</span>
+          <button type="button" class="btn sm" onclick="toggleAllScanItems()">전체 선택/해제</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">
+          ${scanState.items.map((it, idx) => `
+            <div style="display:flex;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+              <input type="checkbox" ${it.checked?'checked':''} onchange="scanState.items[${idx}].checked=this.checked" style="width:18px;height:18px;flex:0 0 auto;">
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
+                <input class="input" style="padding:4px 8px;font-size:12.5px;" value="${esc(it.title)}" onchange="scanState.items[${idx}].title=this.value" placeholder="책 제목">
+                <div style="display:flex;gap:4px;">
+                  <input class="input" style="padding:4px 8px;font-size:11.5px;" value="${esc(it.author)}" onchange="scanState.items[${idx}].author=this.value" placeholder="저자">
+                  <input class="input" style="padding:4px 8px;font-size:11.5px;width:82px;flex:0 0 auto;" value="${esc(it.genre)}" onchange="scanState.items[${idx}].genre=this.value" placeholder="장르">
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <button type="button" class="btn primary" style="width:100%;margin-top:8px;" onclick="commitShelfScan()">✅ 선택한 책 서재에 모두 등록</button>
+      </div>
+    ` : ''}
+    <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+      <div style="font-size:12px;color:var(--ink-2);">API 키 없이 쓰려면 피클 채팅에 책장 사진을 보내 주세요. 니니가 뽑아 준 목록을 붙여넣어도 바로 등록돼요.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <a class="btn sm" href="prompt:방금 찍은 책장 사진에서 책 제목과 저자를 추출해 주세요." style="text-decoration:none;">💬 니니에게 사진 보내기</a>
+        <button type="button" class="btn sm" onclick="closeModal('shelfScanModal');document.getElementById('sheetsModal').classList.add('open')">📋 목록 붙여넣기</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('shelfScanModal').classList.add('open');
+}
+
+window.saveGeminiKey = function() {
+  const k = document.getElementById('scanApiKey').value.trim();
+  if (k) localStorage.setItem('lib_gemini_key_v1', k);
+  else localStorage.removeItem('lib_gemini_key_v1');
+  toast(k ? 'Gemini API 키를 저장했어요.' : 'API 키를 지웠어요.');
+};
+
+window.handleShelfPhotoPick = function(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1600;
+      const scale = Math.min(1, maxW / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      scanState.dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      scanState.error = '';
+      scanState.items = [];
+      openShelfScanModal();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.runShelfScan = async function() {
+  const keyEl = document.getElementById('scanApiKey');
+  const key = (keyEl ? keyEl.value.trim() : '') || localStorage.getItem('lib_gemini_key_v1') || '';
+  if (!key) {
+    scanState.error = '자동 인식을 쓰려면 Gemini API 키를 입력하거나, 아래 [니니에게 사진 보내기]를 이용해 주세요.';
+    openShelfScanModal();
+    return;
+  }
+  localStorage.setItem('lib_gemini_key_v1', key);
+  if (!scanState.dataUrl) {
+    scanState.error = '먼저 책장 사진을 골라 주세요.';
+    openShelfScanModal();
+    return;
+  }
+  scanState.busy = true;
+  scanState.error = '';
+  openShelfScanModal();
+  try {
+    const base64 = scanState.dataUrl.split(',')[1];
+    const prompt = '이 책장 사진에 꽂힌 책들의 책등을 왼쪽에서 오른쪽(또는 위에서 아래) 순서로 모두 읽어 JSON 배열로만 답해 주세요. 다른 설명 없이 순수 JSON만 출력하세요. 형식: [{"title":"책 제목","author":"저자(모르면 미상)","genre":"장르(예: 소설, 에세이, 인문, 신앙, 역사, 과학, 자녀교육, 일반)","pages":240}]';
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }]
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error?.message || '인식 요청에 실패했어요.');
+    const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    const match = text.match(/\[[\s\S]*\]/);
+    if (!match) throw new Error('책 목록 형식을 읽지 못했어요. 사진을 더 밝고 선명하게 찍어 보세요.');
+    const arr = JSON.parse(match[0]);
+    scanState.items = arr.filter(x => x && x.title).map(x => ({
+      checked: true,
+      title: String(x.title).trim(),
+      author: String(x.author || '미상').trim(),
+      genre: String(x.genre || '일반').trim(),
+      pages: Number(x.pages) || 240
+    }));
+    if (!scanState.items.length) scanState.error = '인식된 책이 없어요. 책등 글씨가 보이도록 가까이 찍어 보세요.';
+  } catch (err) {
+    scanState.error = err.message || '인식 중 오류가 났어요.';
+  } finally {
+    scanState.busy = false;
+    openShelfScanModal();
+  }
+};
+
+window.toggleAllScanItems = function() {
+  const allOn = scanState.items.every(x => x.checked);
+  scanState.items.forEach(x => { x.checked = !allOn; });
+  openShelfScanModal();
+};
+
+window.commitShelfScan = function() {
+  const shelf = document.getElementById('scanShelfTarget')?.value || 'mine';
+  const status = document.getElementById('scanStatusTarget')?.value || 'unread';
+  const picked = scanState.items.filter(x => x.checked && x.title.trim());
+  if (!picked.length) { toast('등록할 책을 선택해 주세요.'); return; }
+  picked.forEach((x, idx) => {
+    const newBook = {
+      id: 'b_' + Date.now() + '_' + idx,
+      title: x.title.trim(),
+      author: x.author.trim() || '미상',
+      genre: x.genre.trim() || '일반',
+      format: '종이책',
+      pages: Number(x.pages) || 240,
+      heightMm: 205,
+      shelf,
+      status: 'unread',
+      color: COLORS[(state.owned.length + idx) % COLORS.length],
+      recommendReason: '책장 사진으로 등록한 책이에요.'
+    };
+    state.owned.unshift(newBook);
+    if (status !== 'unread') syncStatusToLog(newBook, status);
+  });
+  saveOwned();
+  scanState = { dataUrl: '', items: [], busy: false, error: '' };
+  closeModal('shelfScanModal');
+  renderAll();
+  toast(`${picked.length}권을 서재에 등록했어요!`);
+};
 
 function renderAll() {
   renderTop();
