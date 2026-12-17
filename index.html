@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="나의 도서관">
+<meta name="theme-color" content="#f6f3ed" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141210" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="180x180" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>나의 도서관 (독서록 · 소장 도서 · 독파 챌린지)</title>
+<style>
+  :root {
+    --bg: #f6f3ed;
+    --surface: #ffffff;
+    --surface-2: #ede8df;
+    --surface-3: #e3ddd1;
+    --ink: #1e1b18;
+    --ink-2: #5c554c;
+    --ink-3: #8a8278;
+    --border: #d8d0c3;
+    --accent: #8c4a27;
+    --accent-soft: #f3e6dd;
+    --accent-ink: #ffffff;
+    --green: #2d6a4f;
+    --green-soft: #e0f0e8;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --blue: #1d4ed8;
+    --blue-soft: #dbeafe;
+    --danger: #b91c1c;
+    --danger-soft: #fee2e2;
+    --shelf-wood: #c8a27a;
+    --shelf-edge: #9c744c;
+    --shelf-shadow: rgba(60, 38, 18, 0.18);
+    --shadow: 0 2px 10px rgba(30, 27, 24, 0.06);
+    --radius: 14px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141210;
+      --surface: #1f1c19;
+      --surface-2: #2a2621;
+      --surface-3: #36302a;
+      --ink: #f3efe8;
+      --ink-2: #bfb7ac;
+      --ink-3: #8c8479;
+      --border: #3d362e;
+      --accent: #d98254;
+      --accent-soft: #38251a;
+      --accent-ink: #141210;
+      --green: #52b788;
+      --green-soft: #1b3327;
+      --amber: #fbbf24;
+      --amber-soft: #382c12;
+      --blue: #60a5fa;
+      --blue-soft: #172a46;
+      --danger: #f87171;
+      --danger-soft: #3b1818;
+      --shelf-wood: #543e2b;
+      --shelf-edge: #3b2a1c;
+      --shelf-shadow: rgba(0, 0, 0, 0.45);
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+
+  .app {
+    max-width: 960px;
+    margin: 0 auto;
+    min-height: 100vh;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+
+  /* Header & Top 3 Tabs */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 12px 10px;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .brand-title {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+
+  .main-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .main-tab {
+    appearance: none;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-2);
+    border-radius: 11px;
+    padding: 9px 4px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+
+  .main-tab.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px rgba(140, 74, 39, 0.25);
+  }
+
+  .content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .panel { display: none; flex-direction: column; gap: 12px; }
+  .panel.active { display: flex; }
+
+  /* Cards & Controls */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1.5px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 7px 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .btn.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .btn.green {
+    background: var(--green);
+    color: #fff;
+    border-color: var(--green);
+  }
+  .btn.danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+  .btn.sm { padding: 5px 9px; font-size: 12px; }
+
+  .seg-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .seg-btn {
+    appearance: none;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-2);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .seg-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .subtabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .subtab {
+    appearance: none;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-2);
+    border-radius: 10px;
+    padding: 9px 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .subtab.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  /* Search & Filters */
+  .filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .search-row {
+    display: flex;
+    gap: 6px;
+  }
+  .input, .select, .textarea {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 13.5px;
+    font-family: inherit;
+  }
+  .textarea { min-height: 76px; resize: vertical; }
+  .filter-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .view-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .stat-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 6px;
+    text-align: center;
+  }
+  .stat-num { font-size: 18px; font-weight: 800; color: var(--accent); }
+  .stat-lbl { font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+
+  .month-bars {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+    align-items: end;
+    height: 68px;
+    padding-top: 8px;
+  }
+  .m-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+  .m-bar {
+    width: 100%;
+    background: var(--accent);
+    border-radius: 4px 4px 2px 2px;
+    min-height: 3px;
+    opacity: 0.85;
+  }
+  .m-bar.empty { background: var(--surface-3); opacity: 0.5; }
+  .m-lbl { font-size: 10px; color: var(--ink-3); }
+
+  /* Bookshelf (Spine View) */
+  .shelf-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .shelf-row {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 10px 0;
+    overflow-x: auto;
+    min-width: 0;
+  }
+  .spines-flex {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    min-height: 162px;
+    padding-bottom: 2px;
+  }
+  .shelf-plank {
+    height: 11px;
+    margin: 0 -10px;
+    background: linear-gradient(180deg, var(--shelf-wood), var(--shelf-edge));
+    border-top: 1px solid rgba(255,255,255,0.2);
+    box-shadow: 0 3px 6px var(--shelf-shadow);
+    border-radius: 0 0 8px 8px;
+  }
+
+  .spine {
+    position: relative;
+    flex: 0 0 auto;
+    border-radius: 4px 4px 2px 2px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 3px 6px;
+    color: #fff;
+    box-shadow: inset -3px 0 6px rgba(0,0,0,0.22), 1px 2px 4px rgba(0,0,0,0.2);
+    border: 1px solid rgba(0,0,0,0.18);
+    overflow: hidden;
+    user-select: none;
+    background-size: cover;
+    background-position: center;
+  }
+  .spine-title {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.15;
+    max-height: 106px;
+    overflow: hidden;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.65);
+    letter-spacing: -0.02em;
+  }
+  .spine-author {
+    font-size: 8.5px;
+    opacity: 0.9;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.65);
+  }
+  .spine-band {
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 6px;
+  }
+  .band-done { background: #22c55e; }
+  .band-reading { background: #f59e0b; }
+  .band-unread { background: transparent; }
+
+  .spine-badge {
+    position: absolute;
+    bottom: 2px; right: 2px;
+    font-size: 8px;
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    padding: 1px 3px;
+    border-radius: 3px;
+  }
+
+  /* List View */
+  .book-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .book-item {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    align-items: stretch;
+  }
+  .cover-thumb {
+    width: 52px;
+    height: 74px;
+    border-radius: 6px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.18);
+    overflow: hidden;
+  }
+  .book-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .book-name {
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .book-sub { font-size: 12px; color: var(--ink-2); }
+  .tag-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+  .tag {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .tag.done { background: var(--green-soft); color: var(--green); border-color: var(--green); }
+  .tag.reading { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
+
+  /* Cover Grid View */
+  .cover-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (min-width: 640px) {
+    .cover-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+  .grid-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .grid-cover {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+    position: relative;
+    overflow: hidden;
+  }
+  .grid-title {
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .grid-author { font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Status Pills in Owned Books */
+  .status-pills {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .st-pill {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    border-radius: 7px;
+    padding: 5px 2px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .st-pill.active-unread { background: var(--ink-2); color: #fff; border-color: var(--ink-2); }
+  .st-pill.active-reading { background: var(--amber); color: #fff; border-color: var(--amber); }
+  .st-pill.active-done { background: var(--green); color: #fff; border-color: var(--green); }
+
+  /* Challenge Tab */
+  .progress-track {
+    height: 10px;
+    background: var(--surface-3);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .stamp-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .stamp {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1.5px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--ink-3);
+    background: var(--surface-2);
+  }
+  .stamp.stamped {
+    border: 2px solid var(--green);
+    background: var(--green-soft);
+    color: var(--green);
+    transform: rotate(-6deg);
+  }
+  .badge-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .stage-badge {
+    font-size: 11.5px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-weight: 700;
+  }
+  .stage-badge.earned {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .hero-challenge {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .hero-visual {
+    display: flex;
+    gap: 5px;
+    align-items: flex-end;
+    flex: 0 0 auto;
+  }
+  .hero-cover {
+    width: 68px;
+    height: 98px;
+    border-radius: 7px;
+    padding: 6px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.22);
+  }
+  .hero-spine {
+    width: 18px;
+    height: 98px;
+    border-radius: 3px;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.22);
+  }
+  .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0,0,0,0.52);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+  }
+  @media (min-width: 640px) {
+    .modal-backdrop { align-items: center; }
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 520px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .modal-title { font-size: 16px; font-weight: 800; margin: 0; }
+  .field-lbl { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; display: block; }
+  .stars { display: flex; gap: 4px; }
+  .star-btn {
+    appearance: none; border: 1px solid var(--border); background: var(--surface-2);
+    border-radius: 8px; padding: 5px 9px; font-size: 15px; cursor: pointer; color: var(--ink-3);
+  }
+  .star-btn.on { color: #f59e0b; border-color: #f59e0b; background: var(--amber-soft); }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .photo-box {
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    text-align: center;
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+  }
+  .photo-preview {
+    width: 64px;
+    height: 84px;
+    border-radius: 6px;
+    object-fit: cover;
+    background: var(--surface-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: var(--ink-2);
+    overflow: hidden;
+  }
+  .quote-box {
+    font-family: "Hahmlet", "Pretendard", serif;
+    font-size: 13px;
+    background: var(--surface-2);
+    border-left: 3px solid var(--accent);
+    padding: 8px 10px;
+    border-radius: 0 8px 8px 0;
+    color: var(--ink);
+  }
+  .toast {
+    position: fixed;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--bg);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    z-index: 80;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .toast.show { opacity: 1; }
+  .empty-state { text-align: center; padding: 24px 12px; color: var(--ink-3); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand-row">
+      <div class="brand-title">📖 나의 도서관</div>
+      <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
+    </div>
+    <nav class="main-tabs" role="tablist">
+      <button class="main-tab active" data-tab="log">🔖 독서록</button>
+      <button class="main-tab" data-tab="owned">📚 소장 도서</button>
+      <button class="main-tab" data-tab="challenge">🎯 독파 챌린지</button>
+    </nav>
+  </header>
+
+  <main class="content">
+    <!-- TAB 1: 독서록 -->
+    <section id="panel-log" class="panel active">
+      <div class="card">
+        <div class="card-title">
+          <span>📊 연도별 · 월별 완독 통계</span>
+          <select id="logYearSelect" class="select" style="width:auto;padding:4px 8px;font-size:12px;"></select>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-num" id="statYear">0</div><div class="stat-lbl">선택 연도 완독</div></div>
+          <div class="stat-box"><div class="stat-num" id="statMonth">0</div><div class="stat-lbl">이번 달 완독</div></div>
+          <div class="stat-box"><div class="stat-num" id="statTotal">0</div><div class="stat-lbl">누적 완독</div></div>
+        </div>
+        <div class="month-bars" id="monthBars"></div>
+      </div>
+
+      <div class="card filter-bar">
+        <div class="search-row">
+          <input id="logSearch" class="input" type="search" placeholder="제목·저자·메모 검색 (띄어쓰기 무시)">
+          <button class="btn primary" id="btnAddLog">+ 추가</button>
+        </div>
+        <div class="filter-row">
+          <select id="logGenre" class="select"></select>
+          <select id="logFormat" class="select">
+            <option value="all">판형: 전체</option>
+            <option value="종이책">종이책</option>
+            <option value="전자책">전자책</option>
+          </select>
+        </div>
+        <div class="view-row">
+          <div class="seg-group" id="logViewGroup">
+            <button class="seg-btn active" data-view="shelf">📚 책장</button>
+            <button class="seg-btn" data-view="list">📋 목록</button>
+            <button class="seg-btn" data-view="grid">🖼️ 표지</button>
+          </div>
+          <span class="brand-sub" id="logCountLabel">0권</span>
+        </div>
+      </div>
+
+      <div id="logContainer"></div>
+    </section>
+
+    <!-- TAB 2: 소장 도서 -->
+    <section id="panel-owned" class="panel">
+      <div class="subtabs">
+        <button class="subtab active" data-shelf="mine">🏠 내 서재</button>
+        <button class="subtab" data-shelf="family">👨‍👩‍👧‍👦 가족/아이들 서재</button>
+      </div>
+
+      <div class="card filter-bar">
+        <div class="search-row">
+          <input id="ownedSearch" class="input" type="search" placeholder="소장 도서 검색 (띄어쓰기 무시)">
+          <button class="btn primary" id="btnAddOwned">+ 책 등록</button>
+        </div>
+        <div class="view-row">
+          <div class="seg-group" id="ownedViewGroup">
+            <button class="seg-btn active" data-view="list">📋 목록</button>
+            <button class="seg-btn" data-view="shelf">📚 책장</button>
+            <button class="seg-btn" data-view="grid">🖼️ 표지</button>
+          </div>
+          <button class="btn sm" id="btnSheetsSync">📊 구글 시트 연동</button>
+        </div>
+      </div>
+
+      <div id="ownedContainer"></div>
+    </section>
+
+    <!-- TAB 3: 독파 챌린지 -->
+    <section id="panel-challenge" class="panel">
+      <div class="card">
+        <div class="card-title">
+          <span>🏅 완독 도장 카드</span>
+          <span class="brand-sub" id="challengeProgressText">0 / 0권</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="challengeBar" style="width:0%"></div></div>
+        <div class="stamp-grid" id="stampGrid"></div>
+        <div class="badge-row" id="stageBadges"></div>
+      </div>
+
+      <div class="card" id="heroChallengeCard"></div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🪜 단계별 도전 순서 (쉬운 책부터)</span>
+        </div>
+        <div class="seg-group" id="stageFilterGroup" style="margin-bottom:10px;">
+          <button class="seg-btn active" data-stage="all">전체</button>
+          <button class="seg-btn" data-stage="1">1단계 가볍게</button>
+          <button class="seg-btn" data-stage="2">2단계 교양</button>
+          <button class="seg-btn" data-stage="3">3단계 깊이</button>
+        </div>
+        <div id="challengeList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🙈 제외한 책 보기</span>
+          <span class="brand-sub" id="excludedCount">0권</span>
+        </div>
+        <div id="excludedList"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Detail / Edit Modal -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal" id="detailModalBody"></div>
+</div>
+
+<!-- Add Book Modal -->
+<div class="modal-backdrop" id="addModal">
+  <div class="modal" id="addModalBody"></div>
+</div>
+
+<!-- Google Sheets Sync Modal -->
+<div class="modal-backdrop" id="sheetsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 class="modal-title">📊 구글 스프레드시트 데이터 연동</h3>
+      <button class="btn sm" onclick="closeModal('sheetsModal')">닫기</button>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-2);margin:0;">
+      구글 시트와 주고받을 수 있는 CSV/TSV 또는 JSON 형식입니다. 시트에서 복사한 내용을 붙여넣어 바로 가져오거나, 현재 서재 데이터를 내보내 시트에 붙여넣으세요.
+    </p>
+    <div class="seg-group">
+      <button class="btn primary sm" id="btnExportCsv">⬇️ CSV 다운로드</button>
+      <button class="btn sm" id="btnCopyJson">📋 JSON 보기</button>
+      <a class="btn sm" href="prompt:나의 도서관 미니앱 데이터를 구글 스프레드시트와 동기화해 주세요." style="text-decoration:none;">💬 니니에게 시트 동기화 요청</a>
+    </div>
+    <label class="field-lbl">시트 데이터 가져오기 (CSV/TSV/JSON 붙여넣기)</label>
+    <textarea id="sheetsImportArea" class="textarea" placeholder="제목,저자,장르,판형,페이지,서재(mine/family),상태(unread/reading/done)&#10;예) 자전거 여행기,홍길동,여행/에세이,종이책,220,mine,unread"></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn primary" id="btnImportData">가져와서 서재에 반영</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const COLORS = ['#6b4226','#2b5876','#3d5a80','#2d6a4f','#7f4f24','#5e548e','#9e2a2b','#335c67','#4a5759','#8c4a27'];
+const DEFAULT_OWNED = [
+  { id:'b1', title:'칼의 노래', author:'김훈', genre:'소설', format:'종이책', pages:384, heightMm:210, shelf:'mine', status:'done', color:'#5e548e', recommendReason:'선 굵은 문체로 단숨에 몰입되는 대표 역사소설' },
+  { id:'b2', title:'사물의 뒷모습', author:'안규철', genre:'에세이', format:'종이책', pages:216, heightMm:188, shelf:'mine', status:'reading', color:'#2d6a4f', recommendReason:'짧은 글과 그림이 어우러져 부담 없이 읽기 좋은 책' },
+  { id:'b3', title:'자전거로 달리는 제주', author:'이윤기', genre:'여행', format:'종이책', pages:248, heightMm:205, shelf:'mine', status:'unread', color:'#2b5876', recommendReason:'1월 제주 여행 전에 가볍게 훑기 좋은 코스 에세이' },
+  { id:'b4', title:'어린 왕자', author:'생텍쥐페리', genre:'소설', format:'종이책', pages:136, heightMm:175, shelf:'mine', status:'unread', color:'#8c4a27', recommendReason:'분량이 짧고 여운이 깊어 하루 만에도 완독 가능한 고전' },
+  { id:'b5', title:'유럽 도시 기행 1', author:'유시민', genre:'인문/여행', format:'종이책', pages:448, heightMm:225, shelf:'mine', status:'unread', color:'#335c67', recommendReason:'역사와 도시 이야기가 탄탄해 호흡을 길게 잡기 좋은 책' },
+  { id:'b6', title:'메시지 성경 (신약)', author:'유진 피터슨', genre:'신앙', format:'종이책', pages:620, heightMm:230, shelf:'mine', status:'unread', color:'#7f4f24', recommendReason:'묵상과 함께 천천히 깊이 읽어 나가기 좋은 필독서' },
+  { id:'b7', title:'초보자를 위한 스페인어 첫걸음', author:'박지혜', genre:'언어', format:'전자책', pages:190, heightMm:195, shelf:'mine', status:'unread', color:'#9e2a2b', recommendReason:'전자책이라 틈날 때마다 가볍게 넘기기 좋아요' },
+  { id:'b8', title:'알쓸신잡 문학 기행', author:'정여울', genre:'에세이', format:'전자책', pages:260, heightMm:200, shelf:'mine', status:'done', color:'#3d5a80', recommendReason:'문학과 여행을 잇는 편안한 에세이' },
+  { id:'f1', title:'긴긴밤', author:'루리', genre:'동화/소설', format:'종이책', pages:144, heightMm:185, shelf:'family', status:'done', color:'#2d6a4f', recommendReason:'가족 모두가 함께 읽고 이야기 나누기 좋은 작품' },
+  { id:'f2', title:'아몬드', author:'손원평', genre:'소설', format:'종이책', pages:264, heightMm:198, shelf:'family', status:'unread', color:'#6b4226', recommendReason:'속도감 있는 전개로 청소년부터 어른까지 술술 읽혀요' }
+];
+
+const DEFAULT_LOGS = [
+  { id:'l1', bookId:'b1', title:'칼의 노래', author:'김훈', genre:'소설', format:'종이책', pages:384, heightMm:210, color:'#5e548e', finishedAt:'2026-11-18', rating:5, review:'군더더기 없는 문장이 겨울 밤과 잘 어울렸다.', quote:'버려진 섬마다 꽃이 피었다.' },
+  { id:'l2', bookId:'b8', title:'알쓸신잡 문학 기행', author:'정여울', genre:'에세이', format:'전자책', pages:260, heightMm:200, color:'#3d5a80', finishedAt:'2026-12-06', rating:4, review:'창경궁과 문학관을 떠올리게 하는 따뜻한 시선.', quote:'여행은 낯선 곳에서 나를 다시 만나는 일이다.' },
+  { id:'l3', bookId:'f1', title:'긴긴밤', author:'루리', genre:'동화/소설', format:'종이책', pages:144, heightMm:185, color:'#2d6a4f', finishedAt:'2026-10-12', rating:5, review:'짧지만 오래 남는 이야기.', quote:'너와 함께였던 모든 밤은 긴긴밤이었어.' }
+];
+
+let state = {
+  tab: 'log',
+  logView: 'shelf',
+  ownedView: 'list',
+  ownedShelf: 'mine',
+  challengeStage: 'all',
+  logYear: '2026',
+  logGenre: 'all',
+  logFormat: 'all',
+  logQuery: '',
+  ownedQuery: '',
+  owned: [],
+  logs: [],
+  excludedIds: [],
+  images: {}, // { [bookId]: { cover?: dataUrl, spine?: dataUrl } }
+  currentHeroId: null
+};
+
+function loadState() {
+  try {
+    if (!localStorage.getItem('lib_initialized_v1')) {
+      localStorage.setItem('lib_owned_v1', JSON.stringify(DEFAULT_OWNED));
+      localStorage.setItem('lib_logs_v1', JSON.stringify(DEFAULT_LOGS));
+      localStorage.setItem('lib_excluded_v1', JSON.stringify([]));
+      localStorage.setItem('lib_images_v1', JSON.stringify({}));
+      localStorage.setItem('lib_initialized_v1', '1');
+    }
+    state.owned = JSON.parse(localStorage.getItem('lib_owned_v1') || '[]');
+    state.logs = JSON.parse(localStorage.getItem('lib_logs_v1') || '[]');
+    state.excludedIds = JSON.parse(localStorage.getItem('lib_excluded_v1') || '[]');
+    state.images = JSON.parse(localStorage.getItem('lib_images_v1') || '{}');
+  } catch (e) {
+    state.owned = [...DEFAULT_OWNED];
+    state.logs = [...DEFAULT_LOGS];
+  }
+}
+
+function saveOwned() { localStorage.setItem('lib_owned_v1', JSON.stringify(state.owned)); }
+function saveLogs() { localStorage.setItem('lib_logs_v1', JSON.stringify(state.logs)); }
+function saveExcluded() { localStorage.setItem('lib_excluded_v1', JSON.stringify(state.excludedIds)); }
+function saveImages() {
+  try {
+    localStorage.setItem('lib_images_v1', JSON.stringify(state.images));
+  } catch (e) {
+    toast('이미지 용량이 커서 저장에 실패했어요.');
+  }
+}
+
+function norm(s) { return (s || '').replace(/\s+/g, '').toLowerCase(); }
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function spineDims(book) {
+  const pages = Number(book.pages) || 220;
+  const hMm = Number(book.heightMm) || 200;
+  const width = book.format === '전자책' ? 20 : Math.max(18, Math.min(44, Math.round(pages / 14)));
+  const height = Math.max(114, Math.min(158, Math.round((hMm / 235) * 150)));
+  return { width, height };
+}
+
+function getStage(book) {
+  const p = Number(book.pages) || 220;
+  const g = book.genre || '';
+  if (p <= 220 || g.includes('에세이') || g.includes('시') || g.includes('동화')) return 1;
+  if (p <= 380 && !g.includes('신앙') && !g.includes('철학') && !g.includes('전문')) return 2;
+  return 3;
+}
+
+function syncStatusToLog(book, newStatus) {
+  book.status = newStatus;
+  if (newStatus === 'done') {
+    const exists = state.logs.some(l => l.bookId === book.id || (norm(l.title) === norm(book.title) && norm(l.author) === norm(book.author)));
+    if (!exists) {
+      state.logs.unshift({
+        id: 'l_' + Date.now(),
+        bookId: book.id,
+        title: book.title,
+        author: book.author,
+        genre: book.genre,
+        format: book.format,
+        pages: book.pages,
+        heightMm: book.heightMm,
+        color: book.color,
+        finishedAt: todayStr(),
+        rating: 0,
+        review: '',
+        quote: ''
+      });
+      saveLogs();
+      toast('완독! 독서록에 오늘 날짜로 기록됐어요.');
+    } else {
+      toast('독서 상태가 [읽음]으로 변경됐어요.');
+    }
+  } else if (newStatus === 'reading') {
+    const exists = state.logs.some(l => l.bookId === book.id);
+    if (!exists) {
+      state.logs.unshift({
+        id: 'l_' + Date.now(),
+        bookId: book.id,
+        title: book.title,
+        author: book.author,
+        genre: book.genre,
+        format: book.format,
+        pages: book.pages,
+        heightMm: book.heightMm,
+        color: book.color,
+        finishedAt: '',
+        readingStartedAt: todayStr(),
+        rating: 0,
+        review: '',
+        quote: ''
+      });
+      saveLogs();
+    }
+    toast('독서록에도 [읽는중]으로 연동됐어요.');
+  } else {
+    toast('상태를 [미독]으로 바꿨어요.');
+  }
+  saveOwned();
+  renderAll();
+}
+
+function renderTop() {
+  const doneCount = state.logs.filter(l => !!l.finishedAt).length;
+  document.getElementById('topSummary').textContent = `완독 ${doneCount} · 소장 ${state.owned.length}`;
+}
+
+/* ---------- TAB 1: 독서록 ---------- */
+function renderLogTab() {
+  const years = [...new Set(state.logs.map(l => (l.finishedAt || l.readingStartedAt || todayStr()).slice(0,4)))].sort((a,b)=>b.localeCompare(a));
+  if (!years.includes('2026')) years.unshift('2026');
+  const ySel = document.getElementById('logYearSelect');
+  if (!years.includes(state.logYear)) state.logYear = years[0];
+  ySel.innerHTML = years.map(y => `<option value="${y}" ${y===state.logYear?'selected':''}>${y}년</option>`).join('');
+
+  const finishedLogs = state.logs.filter(l => !!l.finishedAt);
+  const yearFinished = finishedLogs.filter(l => l.finishedAt.startsWith(state.logYear));
+  const curYM = todayStr().slice(0,7);
+  const monthFinished = finishedLogs.filter(l => l.finishedAt.startsWith(curYM));
+
+  document.getElementById('statYear').textContent = yearFinished.length;
+  document.getElementById('statMonth').textContent = monthFinished.length;
+  document.getElementById('statTotal').textContent = finishedLogs.length;
+
+  const counts = Array(12).fill(0);
+  yearFinished.forEach(l => {
+    const m = parseInt(l.finishedAt.slice(5,7), 10);
+    if (m >= 1 && m <= 12) counts[m-1]++;
+  });
+  const maxC = Math.max(1, ...counts);
+  document.getElementById('monthBars').innerHTML = counts.map((c, i) => {
+    const h = c ? Math.max(10, Math.round((c / maxC) * 44)) : 4;
+    return `<div class="m-col"><div class="m-bar ${c?'':'empty'}" style="height:${h}px" title="${i+1}월 ${c}권"></div><div class="m-lbl">${i+1}</div></div>`;
+  }).join('');
+
+  // Genres
+  const genres = ['all', ...new Set(state.logs.map(l => l.genre).filter(Boolean))];
+  document.getElementById('logGenre').innerHTML = genres.map(g =>
+    `<option value="${esc(g)}" ${g===state.logGenre?'selected':''}>${g==='all'?'장르: 전체':esc(g)}</option>`
+  ).join('');
+
+  const q = norm(state.logQuery);
+  const filtered = state.logs.filter(l => {
+    if (state.logYear && l.finishedAt && !l.finishedAt.startsWith(state.logYear)) return false;
+    if (state.logGenre !== 'all' && l.genre !== state.logGenre) return false;
+    if (state.logFormat !== 'all' && l.format !== state.logFormat) return false;
+    if (q) {
+      const hay = norm(l.title + l.author + l.genre + l.review + l.quote);
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  document.getElementById('logCountLabel').textContent = `${filtered.length}권`;
+  const cont = document.getElementById('logContainer');
+  if (!filtered.length) {
+    cont.innerHTML = `<div class="card empty-state">조건에 맞는 독서 기록이 없어요.</div>`;
+    return;
+  }
+
+  if (state.logView === 'shelf') {
+    cont.innerHTML = renderShelfHtml(filtered, 'log');
+  } else if (state.logView === 'list') {
+    cont.innerHTML = `<div class="book-list">${filtered.map(l => {
+      const img = state.images[l.bookId || l.id]?.cover;
+      const bgStyle = img ? `background-image:url('${img}')` : `background:${l.color || '#6b4226'}`;
+      const stTag = l.finishedAt ? `<span class="tag done">완독 ${l.finishedAt}</span>` : `<span class="tag reading">읽는중</span>`;
+      const stars = l.rating ? '★'.repeat(l.rating) : '별점 미입력';
+      return `<div class="book-item" onclick="openLogDetail('${l.id}')">
+        <div class="cover-thumb" style="${bgStyle}">${img?'':esc(l.title.slice(0,8))}</div>
+        <div class="book-meta">
+          <div class="book-name">${esc(l.title)}</div>
+          <div class="book-sub">${esc(l.author)} · ${esc(l.genre)} · ${esc(l.format)}</div>
+          <div class="tag-row">${stTag}<span class="tag">${stars}</span></div>
+          ${l.quote ? `<div class="book-sub" style="font-style:italic;margin-top:2px;">"${esc(l.quote)}"</div>` : ''}
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  } else {
+    cont.innerHTML = `<div class="cover-grid">${filtered.map(l => {
+      const img = state.images[l.bookId || l.id]?.cover;
+      const bgStyle = img ? `background-image:url('${img}')` : `background:${l.color || '#6b4226'}`;
+      return `<div class="grid-card" onclick="openLogDetail('${l.id}')">
+        <div class="grid-cover" style="${bgStyle}">
+          ${img ? '' : `<span>${esc(l.title)}</span><span style="font-size:10px;opacity:.85;">${esc(l.author)}</span>`}
+        </div>
+        <div class="grid-title">${esc(l.title)}</div>
+        <div class="grid-author">${l.finishedAt ? l.finishedAt : '읽는중'}</div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+}
+
+function renderShelfHtml(items, mode) {
+  const chunkSize = 9;
+  const rows = [];
+  for (let i = 0; i < items.length; i += chunkSize) rows.push(items.slice(i, i + chunkSize));
+  return `<div class="shelf-wrap">${rows.map(row => `
+    <div class="shelf-row">
+      <div class="spines-flex">
+        ${row.map(item => {
+          const { width, height } = spineDims(item);
+          const key = item.bookId || item.id;
+          const spineImg = state.images[key]?.spine;
+          const bgStyle = spineImg ? `background-image:url('${spineImg}')` : `background:${item.color || '#6b4226'}`;
+          const st = mode === 'log' ? (item.finishedAt ? 'done' : 'reading') : item.status;
+          const bandCls = st === 'done' ? 'band-done' : (st === 'reading' ? 'band-reading' : 'band-unread');
+          const clickFn = mode === 'log' ? `openLogDetail('${item.id}')` : `openOwnedDetail('${item.id}')`;
+          return `<div class="spine" style="width:${width}px;height:${height}px;${bgStyle}" onclick="${clickFn}" title="${esc(item.title)}">
+            <div class="spine-band ${bandCls}"></div>
+            <div class="spine-title">${spineImg ? '' : esc(item.title)}</div>
+            <div class="spine-author">${spineImg ? '' : esc(item.author)}</div>
+            ${item.format === '전자책' ? `<span class="spine-badge">e</span>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="shelf-plank"></div>
+    </div>
+  `).join('')}</div>`;
+}
+
+/* ---------- TAB 2: 소장 도서 ---------- */
+function renderOwnedTab() {
+  const q = norm(state.ownedQuery);
+  const items = state.owned.filter(b => {
+    if (b.shelf !== state.ownedShelf) return false;
+    if (q && !norm(b.title + b.author + b.genre).includes(q)) return false;
+    return true;
+  });
+  const cont = document.getElementById('ownedContainer');
+  if (!items.length) {
+    cont.innerHTML = `<div class="card empty-state">이 서재에 등록된 책이 없어요.</div>`;
+    return;
+  }
+  if (state.ownedView === 'shelf') {
+    cont.innerHTML = renderShelfHtml(items, 'owned');
+  } else if (state.ownedView === 'grid') {
+    cont.innerHTML = `<div class="cover-grid">${items.map(b => {
+      const img = state.images[b.id]?.cover;
+      const bgStyle = img ? `background-image:url('${img}')` : `background:${b.color || '#6b4226'}`;
+      const lbl = b.status === 'done' ? '읽음' : (b.status === 'reading' ? '읽는중' : '미독');
+      return `<div class="grid-card" onclick="openOwnedDetail('${b.id}')">
+        <div class="grid-cover" style="${bgStyle}">
+          ${img ? '' : `<span>${esc(b.title)}</span><span style="font-size:10px;opacity:.85;">${esc(b.author)}</span>`}
+        </div>
+        <div class="grid-title">${esc(b.title)}</div>
+        <div class="grid-author">${lbl} · ${b.pages || 220}p</div>
+      </div>`;
+    }).join('')}</div>`;
+  } else {
+    cont.innerHTML = `<div class="book-list">${items.map(b => {
+      const img = state.images[b.id]?.cover;
+      const bgStyle = img ? `background-image:url('${img}')` : `background:${b.color || '#6b4226'}`;
+      return `<div class="book-item" style="flex-direction:column;">
+        <div style="display:flex;gap:10px;cursor:pointer;" onclick="openOwnedDetail('${b.id}')">
+          <div class="cover-thumb" style="${bgStyle}">${img?'':esc(b.title.slice(0,8))}</div>
+          <div class="book-meta">
+            <div class="book-name">${esc(b.title)}</div>
+            <div class="book-sub">${esc(b.author)} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
+            <div class="tag-row">
+              <span class="tag">${getStage(b)}단계</span>
+              ${state.images[b.id]?.cover ? '<span class="tag">표지사진</span>' : ''}
+              ${state.images[b.id]?.spine ? '<span class="tag">책등사진</span>' : ''}
+            </div>
+          </div>
+        </div>
+        <div class="status-pills">
+          <button class="st-pill ${b.status==='unread'?'active-unread':''}" onclick="changeOwnedStatus('${b.id}','unread')">미독</button>
+          <button class="st-pill ${b.status==='reading'?'active-reading':''}" onclick="changeOwnedStatus('${b.id}','reading')">읽는중</button>
+          <button class="st-pill ${b.status==='done'?'active-done':''}" onclick="changeOwnedStatus('${b.id}','done')">읽음</button>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+}
+
+window.changeOwnedStatus = function(id, st) {
+  const b = state.owned.find(x => x.id === id);
+  if (!b) return;
+  syncStatusToLog(b, st);
+};
+
+/* ---------- TAB 3: 독파 챌린지 ---------- */
+function renderChallengeTab() {
+  const finishedKeys = new Set(
+    state.logs.filter(l => !!l.finishedAt).flatMap(l => [l.bookId, norm(l.title)+'|'+norm(l.author)]).filter(Boolean)
+  );
+  const mineOwned = state.owned.filter(b => b.shelf === 'mine');
+  const completedMine = mineOwned.filter(b => b.status === 'done' || finishedKeys.has(b.id) || finishedKeys.has(norm(b.title)+'|'+norm(b.author)));
+
+  const activePool = mineOwned.filter(b => {
+    if (state.excludedIds.includes(b.id)) return false;
+    if (b.status === 'done') return false;
+    if (finishedKeys.has(b.id) || finishedKeys.has(norm(b.title)+'|'+norm(b.author))) return false;
+    return true;
+  }).sort((a,b) => getStage(a) - getStage(b) || (a.pages||220) - (b.pages||220));
+
+  const totalTarget = Math.max(1, mineOwned.length - state.excludedIds.length);
+  const pct = Math.min(100, Math.round((completedMine.length / totalTarget) * 100));
+  document.getElementById('challengeProgressText').textContent = `${completedMine.length} / ${totalTarget}권 (${pct}%)`;
+  document.getElementById('challengeBar').style.width = `${pct}%`;
+
+  const stampsTotal = Math.max(6, Math.min(12, totalTarget));
+  let stampHtml = '';
+  for (let i = 0; i < stampsTotal; i++) {
+    const done = i < completedMine.length;
+    stampHtml += `<div class="stamp ${done?'stamped':''}">${done ? '완독!' : (i+1)}</div>`;
+  }
+  document.getElementById('stampGrid').innerHTML = stampHtml;
+
+  const sDone = s => completedMine.some(b => getStage(b) === s);
+  document.getElementById('stageBadges').innerHTML = [1,2,3].map(s =>
+    `<span class="stage-badge ${sDone(s)?'earned':''}">${sDone(s)?'🏅':'▫️'} ${s}단계 ${s===1?'가볍게':s===2?'교양':'깊이'}</span>`
+  ).join('');
+
+  // Hero card
+  const heroCard = document.getElementById('heroChallengeCard');
+  if (!activePool.length) {
+    heroCard.innerHTML = `<div class="empty-state">도전 대상 책이 모두 완독되었거나 제외됐어요! 🎉</div>`;
+  } else {
+    let hero = activePool.find(b => b.id === state.currentHeroId) || activePool[0];
+    state.currentHeroId = hero.id;
+    const covImg = state.images[hero.id]?.cover;
+    const spnImg = state.images[hero.id]?.spine;
+    const covStyle = covImg ? `background-image:url('${covImg}')` : `background:${hero.color||'#6b4226'}`;
+    const spnStyle = spnImg ? `background-image:url('${spnImg}')` : `background:${hero.color||'#6b4226'}`;
+    const stg = getStage(hero);
+    heroCard.innerHTML = `
+      <div class="card-title"><span>🔥 지금 도전할 책</span><span class="tag">${stg}단계 · ${hero.pages||220}p</span></div>
+      <div class="hero-challenge">
+        <div class="hero-visual">
+          <div class="hero-cover" style="${covStyle}">${covImg?'':esc(hero.title)}</div>
+          <div class="hero-spine" style="${spnStyle}"></div>
+        </div>
+        <div class="book-meta">
+          <div class="book-name" style="white-space:normal;">${esc(hero.title)}</div>
+          <div class="book-sub">${esc(hero.author)} · ${esc(hero.genre)} · ${esc(hero.format)}</div>
+          <div class="book-sub" style="margin-top:4px;color:var(--accent);font-weight:600;">💡 ${esc(hero.recommendReason || '지금 읽기 좋은 분량과 난이도예요.')}</div>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button class="btn primary" onclick="changeOwnedStatus('${hero.id}','reading')">📖 읽기 시작</button>
+        <button class="btn green" onclick="changeOwnedStatus('${hero.id}','done')">✅ 다 읽었어요!</button>
+        <button class="btn" onclick="pickNextHero()">🔀 다른 책 고르기</button>
+        <button class="btn danger" onclick="excludeBook('${hero.id}')">🙈 챌린지에서 빼기</button>
+      </div>
+    `;
+  }
+
+  // Stage list
+  const listItems = state.challengeStage === 'all' ? activePool : activePool.filter(b => String(getStage(b)) === state.challengeStage);
+  document.getElementById('challengeList').innerHTML = listItems.length ? `<div class="book-list">${listItems.map((b, idx) => `
+    <div class="book-item" onclick="selectHero('${b.id}')">
+      <div class="book-meta">
+        <div class="book-name">${idx+1}. ${esc(b.title)}</div>
+        <div class="book-sub">${esc(b.author)} · ${getStage(b)}단계 · ${b.pages||220}p · ${b.status==='reading'?'읽는중':'미독'}</div>
+      </div>
+      <button class="btn sm" onclick="event.stopPropagation();excludeBook('${b.id}')">빼기</button>
+    </div>
+  `).join('')}</div>` : `<div class="empty-state">이 단계에 남은 책이 없어요.</div>`;
+
+  // Excluded
+  const excludedBooks = state.owned.filter(b => state.excludedIds.includes(b.id));
+  document.getElementById('excludedCount').textContent = `${excludedBooks.length}권`;
+  document.getElementById('excludedList').innerHTML = excludedBooks.length ? `<div class="book-list">${excludedBooks.map(b => `
+    <div class="book-item" style="align-items:center;justify-content:space-between;">
+      <div><div class="book-name">${esc(b.title)}</div><div class="book-sub">${esc(b.author)}</div></div>
+      <button class="btn sm primary" onclick="restoreBook('${b.id}')">복구</button>
+    </div>
+  `).join('')}</div>` : `<div class="empty-state">제외한 책이 없어요.</div>`;
+}
+
+window.pickNextHero = function() {
+  const finishedKeys = new Set(state.logs.filter(l => !!l.finishedAt).map(l => l.bookId));
+  const pool = state.owned.filter(b => b.shelf==='mine' && b.status!=='done' && !finishedKeys.has(b.id) && !state.excludedIds.includes(b.id));
+  if (pool.length <= 1) return;
+  const idx = pool.findIndex(b => b.id === state.currentHeroId);
+  state.currentHeroId = pool[(idx + 1) % pool.length].id;
+  renderChallengeTab();
+};
+window.selectHero = function(id) { state.currentHeroId = id; renderChallengeTab(); window.scrollTo({top:0,behavior:'smooth'}); };
+window.excludeBook = function(id) {
+  if (!state.excludedIds.includes(id)) state.excludedIds.push(id);
+  saveExcluded();
+  toast('챌린지에서 제외했어요.');
+  renderChallengeTab();
+};
+window.restoreBook = function(id) {
+  state.excludedIds = state.excludedIds.filter(x => x !== id);
+  saveExcluded();
+  toast('챌린지에 다시 넣었어요.');
+  renderChallengeTab();
+};
+
+/* ---------- MODALS ---------- */
+window.closeModal = id => document.getElementById(id).classList.remove('open');
+
+window.openLogDetail = function(logId) {
+  const l = state.logs.find(x => x.id === logId);
+  if (!l) return;
+  const body = document.getElementById('detailModalBody');
+  let curRating = l.rating || 0;
+  body.innerHTML = `
+    <div class="modal-head">
+      <h3 class="modal-title">🔖 ${esc(l.title)}</h3>
+      <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
+    </div>
+    <div class="book-sub">${esc(l.author)} · ${esc(l.genre)} · ${esc(l.format)}</div>
+    <div>
+      <label class="field-lbl">완독 날짜 (비워두면 읽는중)</label>
+      <input id="editLogDate" class="input" type="date" value="${esc(l.finishedAt || '')}">
+    </div>
+    <div>
+      <label class="field-lbl">별점</label>
+      <div class="stars" id="editStars">
+        ${[1,2,3,4,5].map(n => `<button type="button" class="star-btn ${n<=curRating?'on':''}" data-r="${n}">★</button>`).join('')}
+      </div>
+    </div>
+    <div>
+      <label class="field-lbl">인상 깊은 문장 (인용구)</label>
+      <textarea id="editLogQuote" class="textarea" placeholder="기억에 남는 구절을 적어 보세요">${esc(l.quote || '')}</textarea>
+    </div>
+    <div>
+      <label class="field-lbl">감상평</label>
+      <textarea id="editLogReview" class="textarea" placeholder="읽고 난 느낌을 담백하게 남겨 보세요">${esc(l.review || '')}</textarea>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:space-between;">
+      <button class="btn danger sm" id="btnDelLog">기록 삭제</button>
+      <button class="btn primary" id="btnSaveLog">저장하기</button>
+    </div>
+  `;
+  body.querySelectorAll('.star-btn').forEach(btn => {
+    btn.onclick = () => {
+      curRating = Number(btn.dataset.r);
+      body.querySelectorAll('.star-btn').forEach(b => b.classList.toggle('on', Number(b.dataset.r) <= curRating));
+    };
+  });
+  document.getElementById('btnSaveLog').onclick = () => {
+    l.finishedAt = document.getElementById('editLogDate').value;
+    l.rating = curRating;
+    l.quote = document.getElementById('editLogQuote').value.trim();
+    l.review = document.getElementById('editLogReview').value.trim();
+    saveLogs();
+    closeModal('detailModal');
+    toast('독서록을 저장했어요.');
+    renderAll();
+  };
+  document.getElementById('btnDelLog').onclick = () => {
+    state.logs = state.logs.filter(x => x.id !== l.id);
+    saveLogs();
+    closeModal('detailModal');
+    toast('독서록에서 삭제했어요.');
+    renderAll();
+  };
+  document.getElementById('detailModal').classList.add('open');
+};
+
+window.openOwnedDetail = function(bookId) {
+  const b = state.owned.find(x => x.id === bookId);
+  if (!b) return;
+  const imgs = state.images[b.id] || {};
+  const body = document.getElementById('detailModalBody');
+  body.innerHTML = `
+    <div class="modal-head">
+      <h3 class="modal-title">📚 ${esc(b.title)}</h3>
+      <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
+    </div>
+    <div class="book-sub">${esc(b.author)} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
+    <div class="status-pills">
+      <button class="st-pill ${b.status==='unread'?'active-unread':''}" onclick="changeOwnedStatus('${b.id}','unread');openOwnedDetail('${b.id}')">미독</button>
+      <button class="st-pill ${b.status==='reading'?'active-reading':''}" onclick="changeOwnedStatus('${b.id}','reading');openOwnedDetail('${b.id}')">읽는중</button>
+      <button class="st-pill ${b.status==='done'?'active-done':''}" onclick="changeOwnedStatus('${b.id}','done');openOwnedDetail('${b.id}')">읽음</button>
+    </div>
+    <div class="photo-grid">
+      <div class="photo-box">
+        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '표지 없음'}</div>
+        <label class="btn sm" style="cursor:pointer;">📷 표지 업로드<input type="file" accept="image/*" hidden onchange="handleImgUpload('${b.id}','cover',this)"></label>
+        ${imgs.cover ? `<button class="btn sm danger" onclick="resetImg('${b.id}','cover')">원래대로</button>` : ''}
+      </div>
+      <div class="photo-box">
+        <div class="photo-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:cover;">` : '책등 없음'}</div>
+        <label class="btn sm" style="cursor:pointer;">📷 책등 업로드<input type="file" accept="image/*" hidden onchange="handleImgUpload('${b.id}','spine',this)"></label>
+        ${imgs.spine ? `<button class="btn sm danger" onclick="resetImg('${b.id}','spine')">원래대로</button>` : ''}
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn danger sm" onclick="deleteOwned('${b.id}')">서재에서 삭제</button>
+    </div>
+  `;
+  document.getElementById('detailModal').classList.add('open');
+};
+
+window.handleImgUpload = function(bookId, kind, input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = kind === 'spine' ? 180 : 320;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      if (!state.images[bookId]) state.images[bookId] = {};
+      state.images[bookId][kind] = dataUrl;
+      saveImages();
+      openOwnedDetail(bookId);
+      renderAll();
+      toast('사진을 적용했어요.');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.resetImg = function(bookId, kind) {
+  if (state.images[bookId]) {
+    delete state.images[bookId][kind];
+    saveImages();
+  }
+  openOwnedDetail(bookId);
+  renderAll();
+  toast('기본 표지로 되돌렸어요.');
+};
+
+window.deleteOwned = function(id) {
+  state.owned = state.owned.filter(x => x.id !== id);
+  saveOwned();
+  closeModal('detailModal');
+  renderAll();
+  toast('서재에서 삭제했어요.');
+};
+
+function openAddModal(mode) {
+  const body = document.getElementById('addModalBody');
+  const isLog = mode === 'log';
+  body.innerHTML = `
+    <div class="modal-head">
+      <h3 class="modal-title">${isLog ? '🔖 새 독서록 추가' : '📚 새 소장 도서 등록'}</h3>
+      <button class="btn sm" onclick="closeModal('addModal')">닫기</button>
+    </div>
+    <div><label class="field-lbl">책 제목 *</label><input id="addTitle" class="input" placeholder="예) 창경궁의 봄"></div>
+    <div><label class="field-lbl">저자</label><input id="addAuthor" class="input" placeholder="예) 김OO"></div>
+    <div class="filter-row">
+      <div><label class="field-lbl">장르</label><input id="addGenre" class="input" value="에세이"></div>
+      <div><label class="field-lbl">판형</label><select id="addFormat" class="select"><option value="종이책">종이책</option><option value="전자책">전자책</option></select></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">페이지 수</label><input id="addPages" class="input" type="number" value="220"></div>
+      ${isLog ? `<div><label class="field-lbl">완독일</label><input id="addDate" class="input" type="date" value="${todayStr()}"></div>`
+              : `<div><label class="field-lbl">서재</label><select id="addShelf" class="select"><option value="mine">내 서재</option><option value="family">가족/아이들 서재</option></select></div>`}
+    </div>
+    <button class="btn primary" id="btnConfirmAdd">등록하기</button>
+  `;
+  document.getElementById('btnConfirmAdd').onclick = () => {
+    const title = document.getElementById('addTitle').value.trim();
+    if (!title) { toast('책 제목을 입력해 주세요.'); return; }
+    const author = document.getElementById('addAuthor').value.trim() || '미상';
+    const genre = document.getElementById('addGenre').value.trim() || '일반';
+    const format = document.getElementById('addFormat').value;
+    const pages = Number(document.getElementById('addPages').value) || 220;
+    const color = COLORS[(state.owned.length + state.logs.length) % COLORS.length];
+    if (isLog) {
+      state.logs.unshift({
+        id: 'l_' + Date.now(), title, author, genre, format, pages, heightMm: 200, color,
+        finishedAt: document.getElementById('addDate').value || todayStr(), rating: 0, review: '', quote: ''
+      });
+      saveLogs();
+    } else {
+      state.owned.unshift({
+        id: 'b_' + Date.now(), title, author, genre, format, pages, heightMm: 200, color,
+        shelf: document.getElementById('addShelf').value, status: 'unread',
+        recommendReason: '직접 등록한 책이에요.'
+      });
+      saveOwned();
+    }
+    closeModal('addModal');
+    renderAll();
+    toast('등록 완료!');
+  };
+  document.getElementById('addModal').classList.add('open');
+}
+
+/* ---------- Google Sheets Sync ---------- */
+document.getElementById('btnSheetsSync').onclick = () => document.getElementById('sheetsModal').classList.add('open');
+document.getElementById('btnExportCsv').onclick = () => {
+  const header = 'title,author,genre,format,pages,shelf,status\n';
+  const rows = state.owned.map(b => [b.title,b.author,b.genre,b.format,b.pages||220,b.shelf,b.status].map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `my_library_${todayStr()}.csv`;
+  a.click();
+};
+document.getElementById('btnCopyJson').onclick = () => {
+  const area = document.getElementById('sheetsImportArea');
+  area.value = JSON.stringify({ owned: state.owned, logs: state.logs }, null, 2);
+  area.focus();
+  area.select();
+  toast('아래 칸에 JSON을 띄웠어요. 길게 눌러 복사하세요.');
+};
+document.getElementById('btnImportData').onclick = () => {
+  const raw = document.getElementById('sheetsImportArea').value.trim();
+  if (!raw) return;
+  try {
+    if (raw.startsWith('{') || raw.startsWith('[')) {
+      const parsed = JSON.parse(raw);
+      const arr = Array.isArray(parsed) ? parsed : (parsed.owned || []);
+      arr.forEach((x, idx) => {
+        if (!x.title) return;
+        state.owned.unshift({
+          id: 'imp_' + Date.now() + '_' + idx,
+          title: x.title, author: x.author || '미상', genre: x.genre || '일반',
+          format: x.format || '종이책', pages: Number(x.pages) || 220, heightMm: 200,
+          shelf: x.shelf === 'family' ? 'family' : 'mine',
+          status: ['unread','reading','done'].includes(x.status) ? x.status : 'unread',
+          color: COLORS[idx % COLORS.length]
+        });
+      });
+    } else {
+      const lines = raw.split(/\r?\n/).filter(Boolean);
+      lines.forEach((line, idx) => {
+        if (idx === 0 && line.includes('제목') && line.includes('저자')) return;
+        const sep = line.includes('\t') ? '\t' : ',';
+        const cols = line.split(sep).map(c => c.replace(/^"|"$/g,'').trim());
+        if (!cols[0]) return;
+        state.owned.unshift({
+          id: 'imp_' + Date.now() + '_' + idx,
+          title: cols[0], author: cols[1] || '미상', genre: cols[2] || '일반',
+          format: cols[3] || '종이책', pages: Number(cols[4]) || 220, heightMm: 200,
+          shelf: cols[5] === 'family' ? 'family' : 'mine',
+          status: ['unread','reading','done'].includes(cols[6]) ? cols[6] : 'unread',
+          color: COLORS[idx % COLORS.length]
+        });
+      });
+    }
+    saveOwned();
+    closeModal('sheetsModal');
+    renderAll();
+    toast('서재 데이터를 가져왔어요.');
+  } catch (e) {
+    toast('형식을 확인해 주세요.');
+  }
+};
+
+/* ---------- Events ---------- */
+document.querySelectorAll('.main-tab').forEach(btn => {
+  btn.onclick = () => {
+    state.tab = btn.dataset.tab;
+    document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + state.tab));
+    renderAll();
+  };
+});
+document.querySelectorAll('#logViewGroup .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    state.logView = btn.dataset.view;
+    document.querySelectorAll('#logViewGroup .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderLogTab();
+  };
+});
+document.querySelectorAll('#ownedViewGroup .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    state.ownedView = btn.dataset.view;
+    document.querySelectorAll('#ownedViewGroup .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderOwnedTab();
+  };
+});
+document.querySelectorAll('.subtab').forEach(btn => {
+  btn.onclick = () => {
+    state.ownedShelf = btn.dataset.shelf;
+    document.querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b === btn));
+    renderOwnedTab();
+  };
+});
+document.querySelectorAll('#stageFilterGroup .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    state.challengeStage = btn.dataset.stage;
+    document.querySelectorAll('#stageFilterGroup .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderChallengeTab();
+  };
+});
+
+document.getElementById('logYearSelect').onchange = e => { state.logYear = e.target.value; renderLogTab(); };
+document.getElementById('logGenre').onchange = e => { state.logGenre = e.target.value; renderLogTab(); };
+document.getElementById('logFormat').onchange = e => { state.logFormat = e.target.value; renderLogTab(); };
+document.getElementById('logSearch').oninput = e => { state.logQuery = e.target.value; renderLogTab(); };
+document.getElementById('ownedSearch').oninput = e => { state.ownedQuery = e.target.value; renderOwnedTab(); };
+document.getElementById('btnAddLog').onclick = () => openAddModal('log');
+document.getElementById('btnAddOwned').onclick = () => openAddModal('owned');
+
+function renderAll() {
+  renderTop();
+  renderLogTab();
+  renderOwnedTab();
+  renderChallengeTab();
+}
+
+loadState();
+renderAll();
+</script>
+</body>
+</html>
