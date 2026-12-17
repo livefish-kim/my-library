@@ -1428,6 +1428,7 @@ window.openLogDetail = function(logId) {
       <div class="photo-box">
         <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '기본 표지'}</div>
         <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','cover',this,'log:${l.id}')"></label>
+        <button type="button" class="btn sm" onclick="autoFetchCover('${imgKey}','${esc(l.title)}','${esc(l.author)}','log:${l.id}')">🔍 인터넷 표지 찾기</button>
         <button type="button" class="btn sm ${imgs.cover ? 'danger' : ''}" ${imgs.cover ? `onclick="resetImg('${imgKey}','cover','log:${l.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
       </div>
       <div class="photo-box">
@@ -1520,6 +1521,7 @@ window.openOwnedDetail = function(bookId) {
       <div class="photo-box">
         <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '기본 표지'}</div>
         <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','cover',this,'owned:${b.id}')"></label>
+        <button type="button" class="btn sm" onclick="autoFetchCover('${b.id}','${esc(b.title)}','${esc(b.author)}','owned:${b.id}')">🔍 인터넷 표지 찾기</button>
         <button type="button" class="btn sm ${imgs.cover ? 'danger' : ''}" ${imgs.cover ? `onclick="resetImg('${b.id}','cover','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
       </div>
       <div class="photo-box">
@@ -1954,11 +1956,13 @@ window.lookupIsbn = async function(forcedIsbn) {
       const d1 = await r1.json();
       const v = d1.items?.[0]?.volumeInfo;
       if (v?.title) {
+        const thumb = v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '';
         found = {
           title: v.title,
           author: (v.authors || []).join(', ') || '미상',
           genre: (v.categories || [])[0] || '일반',
-          pages: Number(v.pageCount) || 240
+          pages: Number(v.pageCount) || 240,
+          cover: thumb ? thumb.replace(/^http:\/\//i, 'https://') : ''
         };
       }
     } catch (e) {}
@@ -1999,13 +2003,19 @@ window.commitBarcodeBook = function() {
   const genre = document.getElementById('bcGenre')?.value.trim() || '일반';
   const pages = Number(document.getElementById('bcPages')?.value) || 240;
   const shelf = document.getElementById('bcShelf')?.value || 'mine';
+  const newBookId = 'b_' + Date.now();
   state.owned.unshift({
-    id: 'b_' + Date.now(),
+    id: newBookId,
     title, author, genre, format: '종이책', pages, heightMm: 205,
     shelf, status: 'unread',
     color: COLORS[state.owned.length % COLORS.length],
     recommendReason: `ISBN(${barcodeState.isbn}) 바코드로 등록한 책이에요.`
   });
+  if (barcodeState.book?.cover) {
+    if (!state.images[newBookId]) state.images[newBookId] = {};
+    state.images[newBookId].cover = barcodeState.book.cover;
+    saveImages();
+  }
   saveOwned();
   barcodeState = { isbn: '', busy: false, error: '', book: null };
   closeModal('barcodeModal');
@@ -2148,7 +2158,7 @@ window.runShelfScan = async function() {
   openShelfScanModal();
   try {
     const base64 = scanState.dataUrl.split(',')[1];
-    const prompt = '이 책장 사진에 꽂힌 책들의 책등을 왼쪽에서 오른쪽(또는 위에서 아래) 순서로 모두 읽어 JSON 배열로만 답해 주세요. 다른 설명 없이 순수 JSON만 출력하세요. 형식: [{"title":"책 제목","author":"저자(모르면 미상)","genre":"장르(예: 소설, 에세이, 인문, 신앙, 역사, 과학, 자녀교육, 일반)","pages":240}]';
+    const prompt = '이 책장 사진에 꽂힌 책들의 책등을 왼쪽에서 오른쪽(또는 위에서 아래) 순서로 모두 읽어 JSON 배열로만 답해 주세요. 다른 설명 없이 순수 JSON만 출력하세요. bbox는 이미지 내 해당 책등의 [ymin, xmin, ymax, xmax] 좌표(0~1000 정수)입니다. 형식: [{"title":"책 제목","author":"저자(모르면 미상)","genre":"장르(예: 소설, 에세이, 인문, 신앙, 역사, 과학, 자녀교육, 일반)","pages":240,"bbox":[100,200,800,260]}]';
     const payload = {
       contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }]
     };
@@ -2172,7 +2182,8 @@ window.runShelfScan = async function() {
       title: String(x.title).trim(),
       author: String(x.author || '미상').trim(),
       genre: String(x.genre || '일반').trim(),
-      pages: Number(x.pages) || 240
+      pages: Number(x.pages) || 240,
+      bbox: Array.isArray(x.bbox) && x.bbox.length === 4 ? x.bbox.map(Number) : null
     }));
     if (!scanState.items.length) scanState.error = '인식된 책이 없어요. 책등 글씨가 보이도록 가까이 찍어 보세요.';
   } catch (err) {
@@ -2189,12 +2200,85 @@ window.toggleAllScanItems = function() {
   openShelfScanModal();
 };
 
-window.commitShelfScan = function() {
+async function fetchCoverUrlByQuery(title, author, isbn) {
+  try {
+    const q = isbn ? `isbn:${isbn}` : (`intitle:${title}` + (author && author !== '미상' ? `+inauthor:${author}` : ''));
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=3`);
+    const d = await r.json();
+    for (const item of (d.items || [])) {
+      const thumb = item.volumeInfo?.imageLinks?.thumbnail || item.volumeInfo?.imageLinks?.smallThumbnail;
+      if (thumb) return thumb.replace(/^http:\/\//i, 'https://');
+    }
+    if (!isbn && title) {
+      const r2 = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(title)}&maxResults=3`);
+      const d2 = await r2.json();
+      for (const item of (d2.items || [])) {
+        const thumb = item.volumeInfo?.imageLinks?.thumbnail || item.volumeInfo?.imageLinks?.smallThumbnail;
+        if (thumb) return thumb.replace(/^http:\/\//i, 'https://');
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+
+window.autoFetchCover = async function(bookId, title, author, reopenTarget) {
+  toast('인터넷에서 표지를 찾는 중...');
+  const url = await fetchCoverUrlByQuery(title, author);
+  if (!url) {
+    toast('인터넷에서 표지를 찾지 못했어요. 직접 업로드해 주세요.');
+    return;
+  }
+  if (!state.images[bookId]) state.images[bookId] = {};
+  state.images[bookId].cover = url;
+  saveImages();
+  reopenDetailModal(reopenTarget, bookId);
+  renderAll();
+  toast('표지 이미지를 반영했어요!');
+};
+
+function cropSpineFromDataUrl(srcDataUrl, bbox) {
+  return new Promise(resolve => {
+    if (!srcDataUrl || !Array.isArray(bbox) || bbox.length !== 4) { resolve(''); return; }
+    const [ymin, xmin, ymax, xmax] = bbox;
+    if ([ymin, xmin, ymax, xmax].some(v => isNaN(v)) || ymax <= ymin || xmax <= xmin) { resolve(''); return; }
+    const img = new Image();
+    img.onload = () => {
+      const sx = Math.max(0, Math.round((xmin / 1000) * img.width));
+      const sy = Math.max(0, Math.round((ymin / 1000) * img.height));
+      const sw = Math.max(12, Math.round(((xmax - xmin) / 1000) * img.width));
+      const sh = Math.max(20, Math.round(((ymax - ymin) / 1000) * img.height));
+      const c = document.createElement('canvas');
+      const ctx = c.getContext('2d');
+      if (sw > sh * 1.2) {
+        // Horizontal spine in photo -> rotate 90deg to vertical spine
+        const scale = Math.min(1, 220 / sw);
+        c.width = Math.round(sh * scale);
+        c.height = Math.round(sw * scale);
+        ctx.translate(c.width / 2, c.height / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.drawImage(img, sx, sy, sw, sh, -c.height / 2, -c.width / 2, c.height, c.width);
+      } else {
+        const scale = Math.min(1, 140 / sw);
+        c.width = Math.round(sw * scale);
+        c.height = Math.round(sh * scale);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      }
+      resolve(c.toDataURL('image/jpeg', 0.78));
+    };
+    img.onerror = () => resolve('');
+    img.src = srcDataUrl;
+  });
+}
+
+window.commitShelfScan = async function() {
   const shelf = document.getElementById('scanShelfTarget')?.value || 'mine';
   const status = document.getElementById('scanStatusTarget')?.value || 'unread';
   const picked = scanState.items.filter(x => x.checked && x.title.trim());
   if (!picked.length) { toast('등록할 책을 선택해 주세요.'); return; }
-  picked.forEach((x, idx) => {
+  const srcPhoto = scanState.dataUrl;
+  const created = [];
+  for (let idx = 0; idx < picked.length; idx++) {
+    const x = picked[idx];
     const newBook = {
       id: 'b_' + Date.now() + '_' + idx,
       title: x.title.trim(),
@@ -2210,12 +2294,35 @@ window.commitShelfScan = function() {
     };
     state.owned.unshift(newBook);
     if (status !== 'unread') syncStatusToLog(newBook, status);
-  });
+    const spineCrop = await cropSpineFromDataUrl(srcPhoto, x.bbox);
+    if (spineCrop) {
+      if (!state.images[newBook.id]) state.images[newBook.id] = {};
+      state.images[newBook.id].spine = spineCrop;
+    }
+    created.push(newBook);
+  }
   saveOwned();
+  saveImages();
   scanState = { dataUrl: '', items: [], busy: false, error: '' };
   closeModal('shelfScanModal');
   renderAll();
-  toast(`${picked.length}권을 서재에 등록했어요!`);
+  toast(`${picked.length}권 등록 완료! 인터넷에서 표지 찾는 중...`);
+
+  // Fetch cover images in background
+  let coverCount = 0;
+  for (const nb of created) {
+    const cov = await fetchCoverUrlByQuery(nb.title, nb.author);
+    if (cov) {
+      if (!state.images[nb.id]) state.images[nb.id] = {};
+      state.images[nb.id].cover = cov;
+      coverCount++;
+    }
+  }
+  if (coverCount > 0) {
+    saveImages();
+    renderAll();
+    toast(`책표지 ${coverCount}건도 자동으로 채웠어요!`);
+  }
 };
 
 function renderAll() {
