@@ -824,13 +824,28 @@
           <input id="ownedSearch" class="input" type="search" placeholder="소장 도서 검색 (띄어쓰기 무시)">
           <button class="btn primary" id="btnAddOwned">+ 책 등록</button>
         </div>
+        <div class="filter-row">
+          <select id="ownedStatus" class="select">
+            <option value="all">상태: 전체</option>
+            <option value="unread">미독</option>
+            <option value="reading">읽는중</option>
+            <option value="done">읽음</option>
+          </select>
+          <select id="ownedGenre" class="select"></select>
+          <select id="ownedFormat" class="select">
+            <option value="all">판형: 전체</option>
+            <option value="종이책">종이책</option>
+            <option value="전자책">전자책</option>
+          </select>
+        </div>
         <div class="view-row">
           <div class="seg-group" id="ownedViewGroup">
             <button class="seg-btn active" data-view="list">📋 목록</button>
             <button class="seg-btn" data-view="shelf">📚 책장</button>
             <button class="seg-btn" data-view="grid">🖼️ 표지</button>
           </div>
-          <button class="btn sm" id="btnSheetsSync">📊 구글 시트 연동</button>
+          <span class="brand-sub" id="ownedCountLabel">0권</span>
+          <button class="btn sm" id="btnSheetsSync">📊 구글 시트</button>
         </div>
       </div>
 
@@ -902,7 +917,8 @@
     </div>
     <label class="field-lbl">시트 데이터 가져오기 (CSV/TSV/JSON 붙여넣기)</label>
     <textarea id="sheetsImportArea" class="textarea" placeholder="제목,저자,장르,판형,페이지,서재(mine/family),상태(unread/reading/done)&#10;예) 자전거 여행기,홍길동,여행/에세이,종이책,220,mine,unread"></textarea>
-    <div style="display:flex;gap:8px;justify-content:flex-end;">
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+      <button class="btn danger sm" id="btnClearAll">🗑️ 샘플·전체 비우기</button>
       <button class="btn primary" id="btnImportData">가져와서 서재에 반영</button>
     </div>
   </div>
@@ -941,6 +957,9 @@ let state = {
   logGenre: 'all',
   logFormat: 'all',
   logQuery: '',
+  ownedStatus: 'all',
+  ownedGenre: 'all',
+  ownedFormat: 'all',
   ownedQuery: '',
   owned: [],
   logs: [],
@@ -1014,8 +1033,8 @@ function getStage(book) {
 function syncStatusToLog(book, newStatus) {
   book.status = newStatus;
   if (newStatus === 'done') {
-    const exists = state.logs.some(l => l.bookId === book.id || (norm(l.title) === norm(book.title) && norm(l.author) === norm(book.author)));
-    if (!exists) {
+    const existing = state.logs.find(l => l.bookId === book.id || (norm(l.title) === norm(book.title) && norm(l.author) === norm(book.author)));
+    if (!existing) {
       state.logs.unshift({
         id: 'l_' + Date.now(),
         bookId: book.id,
@@ -1031,6 +1050,10 @@ function syncStatusToLog(book, newStatus) {
         review: '',
         quote: ''
       });
+      saveLogs();
+      toast('완독! 독서록에 오늘 날짜로 기록됐어요.');
+    } else if (!existing.finishedAt) {
+      existing.finishedAt = todayStr();
       saveLogs();
       toast('완독! 독서록에 오늘 날짜로 기록됐어요.');
     } else {
@@ -1186,12 +1209,21 @@ function renderShelfHtml(items, mode) {
 
 /* ---------- TAB 2: 소장 도서 ---------- */
 function renderOwnedTab() {
+  const shelfBooks = state.owned.filter(b => b.shelf === state.ownedShelf);
+  const genres = ['all', ...new Set(shelfBooks.map(b => b.genre).filter(Boolean))];
+  const gSel = document.getElementById('ownedGenre');
+  if (!genres.includes(state.ownedGenre)) state.ownedGenre = 'all';
+  gSel.innerHTML = genres.map(g => `<option value="${esc(g)}" ${g===state.ownedGenre?'selected':''}>${g==='all'?'장르: 전체':esc(g)}</option>`).join('');
+
   const q = norm(state.ownedQuery);
-  const items = state.owned.filter(b => {
-    if (b.shelf !== state.ownedShelf) return false;
+  const items = shelfBooks.filter(b => {
+    if (state.ownedStatus !== 'all' && b.status !== state.ownedStatus) return false;
+    if (state.ownedGenre !== 'all' && b.genre !== state.ownedGenre) return false;
+    if (state.ownedFormat !== 'all' && b.format !== state.ownedFormat) return false;
     if (q && !norm(b.title + b.author + b.genre).includes(q)) return false;
     return true;
   });
+  document.getElementById('ownedCountLabel').textContent = `${items.length}권`;
   const cont = document.getElementById('ownedContainer');
   if (!items.length) {
     cont.innerHTML = `<div class="card empty-state">이 서재에 등록된 책이 없어요.</div>`;
@@ -1291,7 +1323,7 @@ function renderChallengeTab() {
     const spnStyle = spnImg ? `background-image:url('${spnImg}')` : `background:${hero.color||'#6b4226'}`;
     const stg = getStage(hero);
     heroCard.innerHTML = `
-      <div class="card-title"><span>🔥 지금 도전할 책</span><span class="tag">${stg}단계 · ${hero.pages||220}p</span></div>
+      <div class="card-title"><span>🔥 지금 도전할 책</span><span class="tag">${hero.status==='reading'?'📖 읽는중 · ':''}${stg}단계 · ${hero.pages||220}p</span></div>
       <div class="hero-challenge">
         <div class="hero-visual">
           <div class="hero-cover" style="${covStyle}">${covImg?'':esc(hero.title)}</div>
@@ -1336,8 +1368,13 @@ function renderChallengeTab() {
 }
 
 window.pickNextHero = function() {
-  const finishedKeys = new Set(state.logs.filter(l => !!l.finishedAt).map(l => l.bookId));
-  const pool = state.owned.filter(b => b.shelf==='mine' && b.status!=='done' && !finishedKeys.has(b.id) && !state.excludedIds.includes(b.id));
+  const finishedKeys = new Set(
+    state.logs.filter(l => !!l.finishedAt).flatMap(l => [l.bookId, norm(l.title)+'|'+norm(l.author)]).filter(Boolean)
+  );
+  const pool = state.owned.filter(b =>
+    b.shelf === 'mine' && b.status !== 'done' && !state.excludedIds.includes(b.id) &&
+    !finishedKeys.has(b.id) && !finishedKeys.has(norm(b.title)+'|'+norm(b.author))
+  ).sort((a,b) => getStage(a) - getStage(b) || (a.pages||220) - (b.pages||220));
   if (pool.length <= 1) return;
   const idx = pool.findIndex(b => b.id === state.currentHeroId);
   state.currentHeroId = pool[(idx + 1) % pool.length].id;
@@ -1387,7 +1424,18 @@ window.openLogDetail = function(logId) {
     </div>
     <div>
       <label class="field-lbl">완독 날짜 (비워두면 읽는중)</label>
-      <input id="editLogDate" class="input" type="date" value="${esc(l.finishedAt || '')}">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="editLogDate" class="input" type="date" value="${esc(l.finishedAt || '')}">
+        <button type="button" class="btn sm green" style="white-space:nowrap;" onclick="document.getElementById('editLogDate').value=todayStr()">오늘 완독</button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">제목</label><input id="editLogTitle" class="input" value="${esc(l.title || '')}"></div>
+      <div><label class="field-lbl">저자</label><input id="editLogAuthor" class="input" value="${esc(l.author || '')}"></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">장르</label><input id="editLogGenre" class="input" value="${esc(l.genre || '')}"></div>
+      <div><label class="field-lbl">판형</label><select id="editLogFormat" class="select"><option value="종이책" ${l.format==='종이책'?'selected':''}>종이책</option><option value="전자책" ${l.format==='전자책'?'selected':''}>전자책</option></select></div>
     </div>
     <div>
       <label class="field-lbl">별점</label>
@@ -1415,6 +1463,10 @@ window.openLogDetail = function(logId) {
     };
   });
   document.getElementById('btnSaveLog').onclick = () => {
+    l.title = document.getElementById('editLogTitle').value.trim() || l.title;
+    l.author = document.getElementById('editLogAuthor').value.trim() || l.author;
+    l.genre = document.getElementById('editLogGenre').value.trim() || l.genre;
+    l.format = document.getElementById('editLogFormat').value;
     l.finishedAt = document.getElementById('editLogDate').value;
     l.rating = curRating;
     l.quote = document.getElementById('editLogQuote').value.trim();
@@ -1462,10 +1514,35 @@ window.openOwnedDetail = function(bookId) {
         <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${b.id}','spine','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
       </div>
     </div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;">
+    <div class="filter-row">
+      <div><label class="field-lbl">제목</label><input id="editOwnedTitle" class="input" value="${esc(b.title || '')}"></div>
+      <div><label class="field-lbl">저자</label><input id="editOwnedAuthor" class="input" value="${esc(b.author || '')}"></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">장르</label><input id="editOwnedGenre" class="input" value="${esc(b.genre || '')}"></div>
+      <div><label class="field-lbl">판형</label><select id="editOwnedFormat" class="select"><option value="종이책" ${b.format==='종이책'?'selected':''}>종이책</option><option value="전자책" ${b.format==='전자책'?'selected':''}>전자책</option></select></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">페이지</label><input id="editOwnedPages" class="input" type="number" value="${b.pages||220}"></div>
+      <div><label class="field-lbl">서재</label><select id="editOwnedShelf" class="select"><option value="mine" ${b.shelf==='mine'?'selected':''}>내 서재</option><option value="family" ${b.shelf==='family'?'selected':''}>가족/아이들 서재</option></select></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:space-between;">
       <button class="btn danger sm" onclick="deleteOwned('${b.id}')">서재에서 삭제</button>
+      <button class="btn primary" id="btnSaveOwnedInfo">정보 저장</button>
     </div>
   `;
+  document.getElementById('btnSaveOwnedInfo').onclick = () => {
+    b.title = document.getElementById('editOwnedTitle').value.trim() || b.title;
+    b.author = document.getElementById('editOwnedAuthor').value.trim() || b.author;
+    b.genre = document.getElementById('editOwnedGenre').value.trim() || b.genre;
+    b.format = document.getElementById('editOwnedFormat').value;
+    b.pages = Number(document.getElementById('editOwnedPages').value) || b.pages || 220;
+    b.shelf = document.getElementById('editOwnedShelf').value;
+    saveOwned();
+    closeModal('detailModal');
+    renderAll();
+    toast('도서 정보를 저장했어요.');
+  };
   document.getElementById('detailModal').classList.add('open');
 };
 
@@ -1591,6 +1668,44 @@ document.getElementById('btnCopyJson').onclick = () => {
   area.select();
   toast('아래 칸에 JSON을 띄웠어요. 길게 눌러 복사하세요.');
 };
+function parseCsvLine(line, sep) {
+  if (sep === '\t') return line.split('\t').map(c => c.trim());
+  const out = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === ',' && !inQ) {
+      out.push(cur.trim()); cur = '';
+    } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+document.getElementById('btnClearAll').onclick = () => {
+  const btn = document.getElementById('btnClearAll');
+  if (btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1';
+    btn.textContent = '⚠️ 정말 비울까요? 한 번 더 탭';
+    setTimeout(() => { btn.dataset.armed = ''; btn.textContent = '🗑️ 샘플·전체 비우기'; }, 3500);
+    return;
+  }
+  state.owned = [];
+  state.logs = [];
+  state.excludedIds = [];
+  state.images = {};
+  state.currentHeroId = null;
+  saveOwned(); saveLogs(); saveExcluded(); saveImages();
+  btn.dataset.armed = '';
+  btn.textContent = '🗑️ 샘플·전체 비우기';
+  closeModal('sheetsModal');
+  renderAll();
+  toast('서재를 비웠어요. 이제 내 책을 등록해 보세요!');
+};
+
 document.getElementById('btnImportData').onclick = () => {
   const raw = document.getElementById('sheetsImportArea').value.trim();
   if (!raw) return;
@@ -1612,9 +1727,9 @@ document.getElementById('btnImportData').onclick = () => {
     } else {
       const lines = raw.split(/\r?\n/).filter(Boolean);
       lines.forEach((line, idx) => {
-        if (idx === 0 && line.includes('제목') && line.includes('저자')) return;
+        if (idx === 0 && (line.includes('제목') || line.toLowerCase().includes('title'))) return;
         const sep = line.includes('\t') ? '\t' : ',';
-        const cols = line.split(sep).map(c => c.replace(/^"|"$/g,'').trim());
+        const cols = parseCsvLine(line, sep);
         if (!cols[0]) return;
         state.owned.unshift({
           id: 'imp_' + Date.now() + '_' + idx,
@@ -1677,6 +1792,9 @@ document.getElementById('logYearSelect').onchange = e => { state.logYear = e.tar
 document.getElementById('logGenre').onchange = e => { state.logGenre = e.target.value; renderLogTab(); };
 document.getElementById('logFormat').onchange = e => { state.logFormat = e.target.value; renderLogTab(); };
 document.getElementById('logSearch').oninput = e => { state.logQuery = e.target.value; renderLogTab(); };
+document.getElementById('ownedStatus').onchange = e => { state.ownedStatus = e.target.value; renderOwnedTab(); };
+document.getElementById('ownedGenre').onchange = e => { state.ownedGenre = e.target.value; renderOwnedTab(); };
+document.getElementById('ownedFormat').onchange = e => { state.ownedFormat = e.target.value; renderOwnedTab(); };
 document.getElementById('ownedSearch').oninput = e => { state.ownedQuery = e.target.value; renderOwnedTab(); };
 document.getElementById('btnAddLog').onclick = () => openAddModal('log');
 document.getElementById('btnAddOwned').onclick = () => openAddModal('owned');
