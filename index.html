@@ -1904,10 +1904,15 @@ window.handleBarcodePhoto = async function(input) {
         c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: '이 이미지의 ISBN 바코드 숫자(10자리 또는 13자리)만 정확히 출력하세요. 다른 글자는 쓰지 마세요.' }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }] })
+        const bcPayload = { contents: [{ parts: [{ text: '이 이미지의 ISBN 바코드 숫자(10자리 또는 13자리)만 정확히 출력하세요. 다른 글자는 쓰지 마세요.' }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }] };
+        let r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bcPayload)
         });
+        if (!r.ok && r.status === 404) {
+          r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bcPayload)
+          });
+        }
         const d = await r.json();
         const txt = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
         const m = txt.replace(/[^0-9Xx]/g, '').match(/(97[89]\d{10}|\d{9}[\dXx])/);
@@ -2144,14 +2149,19 @@ window.runShelfScan = async function() {
   try {
     const base64 = scanState.dataUrl.split(',')[1];
     const prompt = '이 책장 사진에 꽂힌 책들의 책등을 왼쪽에서 오른쪽(또는 위에서 아래) 순서로 모두 읽어 JSON 배열로만 답해 주세요. 다른 설명 없이 순수 JSON만 출력하세요. 형식: [{"title":"책 제목","author":"저자(모르면 미상)","genre":"장르(예: 소설, 에세이, 인문, 신앙, 역사, 과학, 자녀교육, 일반)","pages":240}]';
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }]
-      })
+    const payload = {
+      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }]
+    };
+    let resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     });
-    const data = await resp.json();
+    let data = await resp.json();
+    if (!resp.ok && (resp.status === 404 || /no longer available|not found/i.test(data.error?.message || ''))) {
+      resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      data = await resp.json();
+    }
     if (!resp.ok) throw new Error(data.error?.message || '인식 요청에 실패했어요.');
     const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
     const match = text.match(/\[[\s\S]*\]/);
