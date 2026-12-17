@@ -1054,6 +1054,14 @@ function syncStatusToLog(book, newStatus) {
         bookId: book.id,
         title: book.title,
         author: book.author,
+        translator: book.translator || '',
+        authorBio: book.authorBio || '',
+        publisher: book.publisher || '',
+        pubDate: book.pubDate || '',
+        isbn: book.isbn || '',
+        description: book.description || '',
+        loanDate: book.loanDate || '',
+        dueDate: book.dueDate || '',
         genre: book.genre,
         format: book.format,
         pages: book.pages,
@@ -1081,6 +1089,14 @@ function syncStatusToLog(book, newStatus) {
         bookId: book.id,
         title: book.title,
         author: book.author,
+        translator: book.translator || '',
+        authorBio: book.authorBio || '',
+        publisher: book.publisher || '',
+        pubDate: book.pubDate || '',
+        isbn: book.isbn || '',
+        description: book.description || '',
+        loanDate: book.loanDate || '',
+        dueDate: book.dueDate || '',
         genre: book.genre,
         format: book.format,
         pages: book.pages,
@@ -1172,8 +1188,8 @@ function renderLogTab() {
         <div class="cover-thumb" style="${bgStyle}">${img?'':esc(l.title.slice(0,8))}</div>
         <div class="book-meta">
           <div class="book-name">${esc(l.title)}</div>
-          <div class="book-sub">${esc(l.author)} · ${esc(l.genre)} · ${esc(l.format)}</div>
-          <div class="tag-row">${stTag}<span class="tag">${stars}</span></div>
+          <div class="book-sub">${esc(l.author)}${l.publisher?' · '+esc(l.publisher):''}${l.pubDate?' ('+esc(l.pubDate.slice(0,7))+')':''} · ${esc(l.genre)} · ${esc(l.format)}</div>
+          <div class="tag-row">${stTag}<span class="tag">${stars}</span>${l.loanDate?`<span class="tag">📅 대출 ${esc(l.loanDate)}${l.dueDate?' ~ '+esc(l.dueDate):''}</span>`:''}</div>
           ${l.quote ? `<div class="book-sub" style="font-style:italic;margin-top:2px;">"${esc(l.quote)}"</div>` : ''}
         </div>
       </div>`;
@@ -1267,9 +1283,10 @@ function renderOwnedTab() {
           <div class="cover-thumb" style="${bgStyle}">${img?'':esc(b.title.slice(0,8))}</div>
           <div class="book-meta">
             <div class="book-name">${esc(b.title)}</div>
-            <div class="book-sub">${esc(b.author)} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
+            <div class="book-sub">${esc(b.author)}${b.publisher?' · '+esc(b.publisher):''}${b.pubDate?' ('+esc(b.pubDate.slice(0,7))+')':''} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
             <div class="tag-row">
               <span class="tag">${getStage(b)}단계</span>
+              ${b.loanDate ? `<span class="tag" style="background:var(--amber-soft);color:var(--amber);">📅 대출 ${esc(b.loanDate)}${b.dueDate?' · 반납 '+esc(b.dueDate):''}</span>` : ''}
               ${state.images[b.id]?.cover ? '<span class="tag">표지사진</span>' : ''}
               ${state.images[b.id]?.spine ? '<span class="tag">책등사진</span>' : ''}
             </div>
@@ -1423,7 +1440,7 @@ window.openLogDetail = function(logId) {
       <h3 class="modal-title">🔖 ${esc(l.title)}</h3>
       <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
     </div>
-    <div class="book-sub">${esc(l.author)} · ${esc(l.genre)} · ${esc(l.format)}</div>
+    <div class="book-sub">${esc(l.author)}${l.publisher?' · '+esc(l.publisher):''}${l.pubDate?' · '+esc(l.pubDate):''} · ${esc(l.genre)} · ${esc(l.format)}</div>
     <div class="photo-grid">
       <div class="photo-box">
         <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '기본 표지'}</div>
@@ -1449,9 +1466,23 @@ window.openLogDetail = function(logId) {
       <div><label class="field-lbl">저자</label><input id="editLogAuthor" class="input" value="${esc(l.author || '')}"></div>
     </div>
     <div class="filter-row">
-      <div><label class="field-lbl">장르</label><input id="editLogGenre" class="input" value="${esc(l.genre || '')}"></div>
-      <div><label class="field-lbl">판형</label><select id="editLogFormat" class="select"><option value="종이책" ${l.format==='종이책'?'selected':''}>종이책</option><option value="전자책" ${l.format==='전자책'?'selected':''}>전자책</option></select></div>
+      <div><label class="field-lbl">역자 (번역가)</label><input id="editLogTranslator" class="input" value="${esc(l.translator || '')}" placeholder="번역서일 때 입력"></div>
+      <div><label class="field-lbl">출판사</label><input id="editLogPublisher" class="input" value="${esc(l.publisher || '')}" placeholder="예) 창비"></div>
     </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">출간일</label><input id="editLogPubDate" class="input" value="${esc(l.pubDate || '')}" placeholder="예) 2023-05-15"></div>
+      <div><label class="field-lbl">장르</label><input id="editLogGenre" class="input" value="${esc(l.genre || '')}"></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">판형</label><select id="editLogFormat" class="select"><option value="종이책" ${l.format==='종이책'?'selected':''}>종이책</option><option value="전자책" ${l.format==='전자책'?'selected':''}>전자책</option></select></div>
+      <div><label class="field-lbl">ISBN</label><input id="editLogIsbn" class="input" value="${esc(l.isbn || '')}" placeholder="13자리 ISBN"></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">대출일 (대출 도서일 때)</label><input id="editLogLoanDate" class="input" type="date" value="${esc(l.loanDate || '')}"></div>
+      <div><label class="field-lbl">반납예정일</label><input id="editLogDueDate" class="input" type="date" value="${esc(l.dueDate || '')}"></div>
+    </div>
+    <div><label class="field-lbl">책 소개</label><textarea id="editLogDesc" class="textarea" placeholder="책 줄거리·소개">${esc(l.description || '')}</textarea></div>
+    <div><label class="field-lbl">저자·역자 소개</label><textarea id="editLogAuthorBio" class="textarea" placeholder="저자·번역가 약력 및 소개">${esc(l.authorBio || '')}</textarea></div>
     <div>
       <label class="field-lbl">별점</label>
       <div class="stars" id="editStars">
@@ -1480,6 +1511,14 @@ window.openLogDetail = function(logId) {
   document.getElementById('btnSaveLog').onclick = () => {
     l.title = document.getElementById('editLogTitle').value.trim() || l.title;
     l.author = document.getElementById('editLogAuthor').value.trim() || l.author;
+    l.translator = document.getElementById('editLogTranslator').value.trim();
+    l.authorBio = document.getElementById('editLogAuthorBio').value.trim();
+    l.publisher = document.getElementById('editLogPublisher').value.trim();
+    l.pubDate = document.getElementById('editLogPubDate').value.trim();
+    l.isbn = document.getElementById('editLogIsbn').value.trim();
+    l.loanDate = document.getElementById('editLogLoanDate').value;
+    l.dueDate = document.getElementById('editLogDueDate').value;
+    l.description = document.getElementById('editLogDesc').value.trim();
     l.genre = document.getElementById('editLogGenre').value.trim() || l.genre;
     l.format = document.getElementById('editLogFormat').value;
     l.finishedAt = document.getElementById('editLogDate').value;
@@ -1511,7 +1550,7 @@ window.openOwnedDetail = function(bookId) {
       <h3 class="modal-title">📚 ${esc(b.title)}</h3>
       <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
     </div>
-    <div class="book-sub">${esc(b.author)} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
+    <div class="book-sub">${esc(b.author)}${b.publisher?' · '+esc(b.publisher):''}${b.pubDate?' · '+esc(b.pubDate):''} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
     <div class="status-pills">
       <button class="st-pill ${b.status==='unread'?'active-unread':''}" onclick="changeOwnedStatus('${b.id}','unread');openOwnedDetail('${b.id}')">미독</button>
       <button class="st-pill ${b.status==='reading'?'active-reading':''}" onclick="changeOwnedStatus('${b.id}','reading');openOwnedDetail('${b.id}')">읽는중</button>
@@ -1535,13 +1574,27 @@ window.openOwnedDetail = function(bookId) {
       <div><label class="field-lbl">저자</label><input id="editOwnedAuthor" class="input" value="${esc(b.author || '')}"></div>
     </div>
     <div class="filter-row">
-      <div><label class="field-lbl">장르</label><input id="editOwnedGenre" class="input" value="${esc(b.genre || '')}"></div>
-      <div><label class="field-lbl">판형</label><select id="editOwnedFormat" class="select"><option value="종이책" ${b.format==='종이책'?'selected':''}>종이책</option><option value="전자책" ${b.format==='전자책'?'selected':''}>전자책</option></select></div>
+      <div><label class="field-lbl">역자 (번역가)</label><input id="editOwnedTranslator" class="input" value="${esc(b.translator || '')}" placeholder="번역서일 때 입력"></div>
+      <div><label class="field-lbl">출판사</label><input id="editOwnedPublisher" class="input" value="${esc(b.publisher || '')}" placeholder="예) 창비"></div>
     </div>
     <div class="filter-row">
+      <div><label class="field-lbl">출간일</label><input id="editOwnedPubDate" class="input" value="${esc(b.pubDate || '')}" placeholder="예) 2023-05-15"></div>
+      <div><label class="field-lbl">장르</label><input id="editOwnedGenre" class="input" value="${esc(b.genre || '')}"></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">판형</label><select id="editOwnedFormat" class="select"><option value="종이책" ${b.format==='종이책'?'selected':''}>종이책</option><option value="전자책" ${b.format==='전자책'?'selected':''}>전자책</option></select></div>
       <div><label class="field-lbl">페이지</label><input id="editOwnedPages" class="input" type="number" value="${b.pages||220}"></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">ISBN</label><input id="editOwnedIsbn" class="input" value="${esc(b.isbn || '')}" placeholder="13자리 ISBN"></div>
       <div><label class="field-lbl">서재</label><select id="editOwnedShelf" class="select"><option value="mine" ${b.shelf==='mine'?'selected':''}>내 서재</option><option value="family" ${b.shelf==='family'?'selected':''}>가족/아이들 서재</option></select></div>
     </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">대출일 (대출 도서일 때)</label><input id="editOwnedLoanDate" class="input" type="date" value="${esc(b.loanDate || '')}"></div>
+      <div><label class="field-lbl">반납예정일</label><input id="editOwnedDueDate" class="input" type="date" value="${esc(b.dueDate || '')}"></div>
+    </div>
+    <div><label class="field-lbl">책 소개</label><textarea id="editOwnedDesc" class="textarea" placeholder="책 줄거리·소개">${esc(b.description || '')}</textarea></div>
+    <div><label class="field-lbl">저자·역자 소개</label><textarea id="editOwnedAuthorBio" class="textarea" placeholder="저자·번역가 약력 및 소개">${esc(b.authorBio || '')}</textarea></div>
     <div style="display:flex;gap:8px;justify-content:space-between;">
       <button class="btn danger sm" onclick="deleteOwned('${b.id}')">서재에서 삭제</button>
       <button class="btn primary" id="btnSaveOwnedInfo">정보 저장</button>
@@ -1550,6 +1603,14 @@ window.openOwnedDetail = function(bookId) {
   document.getElementById('btnSaveOwnedInfo').onclick = () => {
     b.title = document.getElementById('editOwnedTitle').value.trim() || b.title;
     b.author = document.getElementById('editOwnedAuthor').value.trim() || b.author;
+    b.translator = document.getElementById('editOwnedTranslator').value.trim();
+    b.authorBio = document.getElementById('editOwnedAuthorBio').value.trim();
+    b.publisher = document.getElementById('editOwnedPublisher').value.trim();
+    b.pubDate = document.getElementById('editOwnedPubDate').value.trim();
+    b.isbn = document.getElementById('editOwnedIsbn').value.trim();
+    b.loanDate = document.getElementById('editOwnedLoanDate').value;
+    b.dueDate = document.getElementById('editOwnedDueDate').value;
+    b.description = document.getElementById('editOwnedDesc').value.trim();
     b.genre = document.getElementById('editOwnedGenre').value.trim() || b.genre;
     b.format = document.getElementById('editOwnedFormat').value;
     b.pages = Number(document.getElementById('editOwnedPages').value) || b.pages || 220;
@@ -1625,7 +1686,14 @@ function openAddModal(mode) {
       <button class="btn sm" onclick="closeModal('addModal')">닫기</button>
     </div>
     <div><label class="field-lbl">책 제목 *</label><input id="addTitle" class="input" placeholder="예) 창경궁의 봄"></div>
-    <div><label class="field-lbl">저자</label><input id="addAuthor" class="input" placeholder="예) 김OO"></div>
+    <div class="filter-row">
+      <div><label class="field-lbl">저자</label><input id="addAuthor" class="input" placeholder="예) 김OO"></div>
+      <div><label class="field-lbl">역자 (번역가)</label><input id="addTranslator" class="input" placeholder="번역서일 때 입력"></div>
+    </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">출판사</label><input id="addPublisher" class="input" placeholder="예) 창비"></div>
+      <div><label class="field-lbl">출간일</label><input id="addPubDate" class="input" placeholder="예) 2023-05-15"></div>
+    </div>
     <div class="filter-row">
       <div><label class="field-lbl">장르</label><input id="addGenre" class="input" value="에세이"></div>
       <div><label class="field-lbl">판형</label><select id="addFormat" class="select"><option value="종이책">종이책</option><option value="전자책">전자책</option></select></div>
@@ -1635,25 +1703,35 @@ function openAddModal(mode) {
       ${isLog ? `<div><label class="field-lbl">완독일</label><input id="addDate" class="input" type="date" value="${todayStr()}"></div>`
               : `<div><label class="field-lbl">서재</label><select id="addShelf" class="select"><option value="mine">내 서재</option><option value="family">가족/아이들 서재</option></select></div>`}
     </div>
+    <div class="filter-row">
+      <div><label class="field-lbl">대출일 (대출 도서일 때)</label><input id="addLoanDate" class="input" type="date" value=""></div>
+      <div><label class="field-lbl">반납예정일</label><input id="addDueDate" class="input" type="date" value=""></div>
+    </div>
     <button class="btn primary" id="btnConfirmAdd">등록하기</button>
   `;
   document.getElementById('btnConfirmAdd').onclick = () => {
     const title = document.getElementById('addTitle').value.trim();
     if (!title) { toast('책 제목을 입력해 주세요.'); return; }
     const author = document.getElementById('addAuthor').value.trim() || '미상';
+    const translator = document.getElementById('addTranslator').value.trim();
+    const publisher = document.getElementById('addPublisher').value.trim();
+    const pubDate = document.getElementById('addPubDate').value.trim();
+    const isbn = document.getElementById('addIsbn')?.value.trim() || '';
+    const loanDate = document.getElementById('addLoanDate').value;
+    const dueDate = document.getElementById('addDueDate').value;
     const genre = document.getElementById('addGenre').value.trim() || '일반';
     const format = document.getElementById('addFormat').value;
     const pages = Number(document.getElementById('addPages').value) || 220;
     const color = COLORS[(state.owned.length + state.logs.length) % COLORS.length];
     if (isLog) {
       state.logs.unshift({
-        id: 'l_' + Date.now(), title, author, genre, format, pages, heightMm: 200, color,
+        id: 'l_' + Date.now(), title, author, translator, publisher, pubDate, isbn, loanDate, dueDate, genre, format, pages, heightMm: 200, color,
         finishedAt: document.getElementById('addDate').value || todayStr(), rating: 0, review: '', quote: ''
       });
       saveLogs();
     } else {
       state.owned.unshift({
-        id: 'b_' + Date.now(), title, author, genre, format, pages, heightMm: 200, color,
+        id: 'b_' + Date.now(), title, author, translator, publisher, pubDate, isbn, loanDate, dueDate, genre, format, pages, heightMm: 200, color,
         shelf: document.getElementById('addShelf').value, status: 'unread',
         recommendReason: '직접 등록한 책이에요.'
       });
@@ -1669,8 +1747,8 @@ function openAddModal(mode) {
 /* ---------- Google Sheets Sync ---------- */
 document.getElementById('btnSheetsSync').onclick = () => document.getElementById('sheetsModal').classList.add('open');
 document.getElementById('btnExportCsv').onclick = () => {
-  const header = 'title,author,genre,format,pages,shelf,status\n';
-  const rows = state.owned.map(b => [b.title,b.author,b.genre,b.format,b.pages||220,b.shelf,b.status].map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const header = 'title,author,translator,publisher,pubDate,isbn,loanDate,dueDate,genre,format,pages,shelf,status\n';
+  const rows = state.owned.map(b => [b.title,b.author,b.translator||'',b.publisher||'',b.pubDate||'',b.isbn||'',b.loanDate||'',b.dueDate||'',b.genre,b.format,b.pages||220,b.shelf,b.status].map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
   const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1847,12 +1925,17 @@ function openBarcodeModal() {
         <div><label class="field-lbl">제목</label><input id="bcTitle" class="input" value="${esc(b.title)}"></div>
         <div class="filter-row">
           <div><label class="field-lbl">저자</label><input id="bcAuthor" class="input" value="${esc(b.author)}"></div>
+          <div><label class="field-lbl">출판사</label><input id="bcPublisher" class="input" value="${esc(b.publisher||'')}"></div>
+        </div>
+        <div class="filter-row">
+          <div><label class="field-lbl">출간일</label><input id="bcPubDate" class="input" value="${esc(b.pubDate||'')}"></div>
           <div><label class="field-lbl">장르</label><input id="bcGenre" class="input" value="${esc(b.genre)}"></div>
         </div>
         <div class="filter-row">
           <div><label class="field-lbl">페이지</label><input id="bcPages" class="input" type="number" value="${b.pages||240}"></div>
           <div><label class="field-lbl">서재</label><select id="bcShelf" class="select"><option value="mine" ${state.ownedShelf==='mine'?'selected':''}>내 서재</option><option value="family" ${state.ownedShelf==='family'?'selected':''}>가족/아이들 서재</option></select></div>
         </div>
+        <div><label class="field-lbl">책 소개</label><textarea id="bcDesc" class="textarea">${esc(b.description||'')}</textarea></div>
         <button type="button" class="btn primary" onclick="commitBarcodeBook()">📚 서재에 등록하기</button>
       </div>
     ` : ''}
@@ -1960,6 +2043,9 @@ window.lookupIsbn = async function(forcedIsbn) {
         found = {
           title: v.title,
           author: (v.authors || []).join(', ') || '미상',
+          publisher: v.publisher || '',
+          pubDate: v.publishedDate || '',
+          description: v.description || '',
           genre: (v.categories || [])[0] || '일반',
           pages: Number(v.pageCount) || 240,
           cover: thumb ? thumb.replace(/^http:\/\//i, 'https://') : ''
@@ -1975,6 +2061,9 @@ window.lookupIsbn = async function(forcedIsbn) {
           found = {
             title: ob.title,
             author: (ob.authors || []).map(a => a.name).join(', ') || '미상',
+            publisher: (ob.publishers || []).map(p => p.name).join(', ') || '',
+            pubDate: ob.publish_date || '',
+            description: '',
             genre: (ob.subjects || [])[0]?.name || '일반',
             pages: Number(ob.number_of_pages) || 240
           };
@@ -2000,13 +2089,16 @@ window.commitBarcodeBook = function() {
   const title = document.getElementById('bcTitle')?.value.trim();
   if (!title) { toast('책 제목을 입력해 주세요.'); return; }
   const author = document.getElementById('bcAuthor')?.value.trim() || '미상';
+  const publisher = document.getElementById('bcPublisher')?.value.trim() || '';
+  const pubDate = document.getElementById('bcPubDate')?.value.trim() || '';
+  const description = document.getElementById('bcDesc')?.value.trim() || '';
   const genre = document.getElementById('bcGenre')?.value.trim() || '일반';
   const pages = Number(document.getElementById('bcPages')?.value) || 240;
   const shelf = document.getElementById('bcShelf')?.value || 'mine';
   const newBookId = 'b_' + Date.now();
   state.owned.unshift({
     id: newBookId,
-    title, author, genre, format: '종이책', pages, heightMm: 205,
+    title, author, publisher, pubDate, isbn: barcodeState.isbn || '', description, genre, format: '종이책', pages, heightMm: 205,
     shelf, status: 'unread',
     color: COLORS[state.owned.length % COLORS.length],
     recommendReason: `ISBN(${barcodeState.isbn}) 바코드로 등록한 책이에요.`
@@ -2089,7 +2181,8 @@ function openShelfScanModal() {
                 <input class="input" style="padding:4px 8px;font-size:12.5px;" value="${esc(it.title)}" onchange="scanState.items[${idx}].title=this.value" placeholder="책 제목">
                 <div style="display:flex;gap:4px;">
                   <input class="input" style="padding:4px 8px;font-size:11.5px;" value="${esc(it.author)}" onchange="scanState.items[${idx}].author=this.value" placeholder="저자">
-                  <input class="input" style="padding:4px 8px;font-size:11.5px;width:82px;flex:0 0 auto;" value="${esc(it.genre)}" onchange="scanState.items[${idx}].genre=this.value" placeholder="장르">
+                  <input class="input" style="padding:4px 8px;font-size:11.5px;" value="${esc(it.publisher||'')}" onchange="scanState.items[${idx}].publisher=this.value" placeholder="출판사">
+                  <input class="input" style="padding:4px 8px;font-size:11.5px;width:72px;flex:0 0 auto;" value="${esc(it.genre)}" onchange="scanState.items[${idx}].genre=this.value" placeholder="장르">
                 </div>
               </div>
             </div>
@@ -2158,7 +2251,7 @@ window.runShelfScan = async function() {
   openShelfScanModal();
   try {
     const base64 = scanState.dataUrl.split(',')[1];
-    const prompt = '이 책장 사진에 꽂힌 책들의 책등을 왼쪽에서 오른쪽(또는 위에서 아래) 순서로 모두 읽어 JSON 배열로만 답해 주세요. 다른 설명 없이 순수 JSON만 출력하세요. bbox는 이미지 내 해당 책등의 [ymin, xmin, ymax, xmax] 좌표(0~1000 정수)입니다. 형식: [{"title":"책 제목","author":"저자(모르면 미상)","genre":"장르(예: 소설, 에세이, 인문, 신앙, 역사, 과학, 자녀교육, 일반)","pages":240,"bbox":[100,200,800,260]}]';
+    const prompt = '이 책장 사진에 꽂힌 책들의 책등을 왼쪽에서 오른쪽(또는 위에서 아래) 순서로 모두 읽어 JSON 배열로만 답해 주세요. 다른 설명 없이 순수 JSON만 출력하세요. bbox는 이미지 내 해당 책등의 [ymin, xmin, ymax, xmax] 좌표(0~1000 정수)입니다. 형식: [{"title":"책 제목","author":"저자(모르면 미상)","publisher":"출판사(모르면 빈 문자열)","genre":"장르(예: 소설, 에세이, 인문, 신앙, 역사, 과학, 자녀교육, 일반)","pages":240,"bbox":[100,200,800,260]}]';
     const payload = {
       contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }]
     };
@@ -2181,6 +2274,7 @@ window.runShelfScan = async function() {
       checked: true,
       title: String(x.title).trim(),
       author: String(x.author || '미상').trim(),
+      publisher: String(x.publisher || '').trim(),
       genre: String(x.genre || '일반').trim(),
       pages: Number(x.pages) || 240,
       bbox: Array.isArray(x.bbox) && x.bbox.length === 4 ? x.bbox.map(Number) : null
@@ -2200,40 +2294,61 @@ window.toggleAllScanItems = function() {
   openShelfScanModal();
 };
 
-async function fetchCoverUrlByQuery(title, author, isbn) {
+async function fetchBookInfoByQuery(title, author, isbn) {
   try {
     const q = isbn ? `isbn:${isbn}` : (`intitle:${title}` + (author && author !== '미상' ? `+inauthor:${author}` : ''));
     const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=3`);
     const d = await r.json();
     for (const item of (d.items || [])) {
-      const thumb = item.volumeInfo?.imageLinks?.thumbnail || item.volumeInfo?.imageLinks?.smallThumbnail;
-      if (thumb) return thumb.replace(/^http:\/\//i, 'https://');
-    }
-    if (!isbn && title) {
-      const r2 = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(title)}&maxResults=3`);
-      const d2 = await r2.json();
-      for (const item of (d2.items || [])) {
-        const thumb = item.volumeInfo?.imageLinks?.thumbnail || item.volumeInfo?.imageLinks?.smallThumbnail;
-        if (thumb) return thumb.replace(/^http:\/\//i, 'https://');
-      }
+      const v = item.volumeInfo;
+      if (!v) continue;
+      const thumb = v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '';
+      const isbn13 = (v.industryIdentifiers || []).find(i => i.type === 'ISBN_13')?.identifier || (v.industryIdentifiers || [])[0]?.identifier || '';
+      return {
+        cover: thumb ? thumb.replace(/^http:\/\//i, 'https://') : '',
+        publisher: v.publisher || '',
+        pubDate: v.publishedDate || '',
+        isbn: isbn13,
+        pages: Number(v.pageCount) || 0,
+        description: v.description || ''
+      };
     }
   } catch (e) {}
-  return '';
+  return null;
 }
 
 window.autoFetchCover = async function(bookId, title, author, reopenTarget) {
-  toast('인터넷에서 표지를 찾는 중...');
-  const url = await fetchCoverUrlByQuery(title, author);
-  if (!url) {
-    toast('인터넷에서 표지를 찾지 못했어요. 직접 업로드해 주세요.');
+  toast('인터넷에서 표지·책 정보를 찾는 중...');
+  const info = await fetchBookInfoByQuery(title, author);
+  if (!info || (!info.cover && !info.publisher && !info.description)) {
+    toast('인터넷에서 정보를 찾지 못했어요. 직접 입력·업로드해 주세요.');
     return;
   }
-  if (!state.images[bookId]) state.images[bookId] = {};
-  state.images[bookId].cover = url;
-  saveImages();
+  if (info.cover) {
+    if (!state.images[bookId]) state.images[bookId] = {};
+    state.images[bookId].cover = info.cover;
+    saveImages();
+  }
+  const b = state.owned.find(x => x.id === bookId);
+  if (b) {
+    if (!b.publisher && info.publisher) b.publisher = info.publisher;
+    if (!b.pubDate && info.pubDate) b.pubDate = info.pubDate;
+    if (!b.isbn && info.isbn) b.isbn = info.isbn;
+    if (!b.description && info.description) b.description = info.description;
+    if ((!b.pages || b.pages === 240 || b.pages === 220) && info.pages) b.pages = info.pages;
+    saveOwned();
+  }
+  const l = state.logs.find(x => x.id === bookId || x.bookId === bookId);
+  if (l) {
+    if (!l.publisher && info.publisher) l.publisher = info.publisher;
+    if (!l.pubDate && info.pubDate) l.pubDate = info.pubDate;
+    if (!l.isbn && info.isbn) l.isbn = info.isbn;
+    if (!l.description && info.description) l.description = info.description;
+    saveLogs();
+  }
   reopenDetailModal(reopenTarget, bookId);
   renderAll();
-  toast('표지 이미지를 반영했어요!');
+  toast(info.cover ? '표지와 책 정보를 반영했어요!' : '책 정보를 채웠어요!');
 };
 
 function cropSpineFromDataUrl(srcDataUrl, bbox) {
@@ -2283,6 +2398,7 @@ window.commitShelfScan = async function() {
       id: 'b_' + Date.now() + '_' + idx,
       title: x.title.trim(),
       author: x.author.trim() || '미상',
+      publisher: (x.publisher || '').trim(),
       genre: x.genre.trim() || '일반',
       format: '종이책',
       pages: Number(x.pages) || 240,
@@ -2308,21 +2424,27 @@ window.commitShelfScan = async function() {
   renderAll();
   toast(`${picked.length}권 등록 완료! 인터넷에서 표지 찾는 중...`);
 
-  // Fetch cover images in background
+  // Fetch cover & bookstore metadata in background
   let coverCount = 0;
   for (const nb of created) {
-    const cov = await fetchCoverUrlByQuery(nb.title, nb.author);
-    if (cov) {
-      if (!state.images[nb.id]) state.images[nb.id] = {};
-      state.images[nb.id].cover = cov;
-      coverCount++;
+    const info = await fetchBookInfoByQuery(nb.title, nb.author);
+    if (info) {
+      if (info.cover) {
+        if (!state.images[nb.id]) state.images[nb.id] = {};
+        state.images[nb.id].cover = info.cover;
+        coverCount++;
+      }
+      if (!nb.publisher && info.publisher) nb.publisher = info.publisher;
+      if (!nb.pubDate && info.pubDate) nb.pubDate = info.pubDate;
+      if (!nb.isbn && info.isbn) nb.isbn = info.isbn;
+      if (!nb.description && info.description) nb.description = info.description;
+      if ((!nb.pages || nb.pages === 240) && info.pages) nb.pages = info.pages;
     }
   }
-  if (coverCount > 0) {
-    saveImages();
-    renderAll();
-    toast(`책표지 ${coverCount}건도 자동으로 채웠어요!`);
-  }
+  saveOwned();
+  if (coverCount > 0) saveImages();
+  renderAll();
+  if (coverCount > 0) toast(`표지·서점 정보 ${coverCount}건도 자동으로 채웠어요!`);
 };
 
 function renderAll() {
