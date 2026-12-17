@@ -1363,6 +1363,8 @@ window.closeModal = id => document.getElementById(id).classList.remove('open');
 window.openLogDetail = function(logId) {
   const l = state.logs.find(x => x.id === logId);
   if (!l) return;
+  const imgKey = l.bookId || l.id;
+  const imgs = state.images[imgKey] || {};
   const body = document.getElementById('detailModalBody');
   let curRating = l.rating || 0;
   body.innerHTML = `
@@ -1371,6 +1373,18 @@ window.openLogDetail = function(logId) {
       <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
     </div>
     <div class="book-sub">${esc(l.author)} · ${esc(l.genre)} · ${esc(l.format)}</div>
+    <div class="photo-grid">
+      <div class="photo-box">
+        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '기본 표지'}</div>
+        <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','cover',this,'log:${l.id}')"></label>
+        <button type="button" class="btn sm ${imgs.cover ? 'danger' : ''}" ${imgs.cover ? `onclick="resetImg('${imgKey}','cover','log:${l.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+      </div>
+      <div class="photo-box">
+        <div class="photo-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:cover;">` : '기본 책등'}</div>
+        <label class="btn sm" style="cursor:pointer;position:relative;">📷 책등 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','spine',this,'log:${l.id}')"></label>
+        <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${imgKey}','spine','log:${l.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+      </div>
+    </div>
     <div>
       <label class="field-lbl">완독 날짜 (비워두면 읽는중)</label>
       <input id="editLogDate" class="input" type="date" value="${esc(l.finishedAt || '')}">
@@ -1438,14 +1452,14 @@ window.openOwnedDetail = function(bookId) {
     </div>
     <div class="photo-grid">
       <div class="photo-box">
-        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '표지 없음'}</div>
-        <label class="btn sm" style="cursor:pointer;">📷 표지 업로드<input type="file" accept="image/*" hidden onchange="handleImgUpload('${b.id}','cover',this)"></label>
-        ${imgs.cover ? `<button class="btn sm danger" onclick="resetImg('${b.id}','cover')">원래대로</button>` : ''}
+        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '기본 표지'}</div>
+        <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','cover',this,'owned:${b.id}')"></label>
+        <button type="button" class="btn sm ${imgs.cover ? 'danger' : ''}" ${imgs.cover ? `onclick="resetImg('${b.id}','cover','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
       </div>
       <div class="photo-box">
-        <div class="photo-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:cover;">` : '책등 없음'}</div>
-        <label class="btn sm" style="cursor:pointer;">📷 책등 업로드<input type="file" accept="image/*" hidden onchange="handleImgUpload('${b.id}','spine',this)"></label>
-        ${imgs.spine ? `<button class="btn sm danger" onclick="resetImg('${b.id}','spine')">원래대로</button>` : ''}
+        <div class="photo-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:cover;">` : '기본 책등'}</div>
+        <label class="btn sm" style="cursor:pointer;position:relative;">📷 책등 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','spine',this,'owned:${b.id}')"></label>
+        <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${b.id}','spine','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
       </div>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
@@ -1455,7 +1469,17 @@ window.openOwnedDetail = function(bookId) {
   document.getElementById('detailModal').classList.add('open');
 };
 
-window.handleImgUpload = function(bookId, kind, input) {
+function reopenDetailModal(target, fallbackId) {
+  if (target && target.startsWith('log:')) {
+    openLogDetail(target.slice(4));
+  } else if (target && target.startsWith('owned:')) {
+    openOwnedDetail(target.slice(6));
+  } else {
+    openOwnedDetail(fallbackId);
+  }
+}
+
+window.handleImgUpload = function(bookId, kind, input, reopenTarget) {
   const file = input.files?.[0];
   if (!file) return;
   const reader = new FileReader();
@@ -1472,7 +1496,7 @@ window.handleImgUpload = function(bookId, kind, input) {
       if (!state.images[bookId]) state.images[bookId] = {};
       state.images[bookId][kind] = dataUrl;
       saveImages();
-      openOwnedDetail(bookId);
+      reopenDetailModal(reopenTarget, bookId);
       renderAll();
       toast('사진을 적용했어요.');
     };
@@ -1481,14 +1505,14 @@ window.handleImgUpload = function(bookId, kind, input) {
   reader.readAsDataURL(file);
 };
 
-window.resetImg = function(bookId, kind) {
+window.resetImg = function(bookId, kind, reopenTarget) {
   if (state.images[bookId]) {
     delete state.images[bookId][kind];
     saveImages();
   }
-  openOwnedDetail(bookId);
+  reopenDetailModal(reopenTarget, bookId);
   renderAll();
-  toast('기본 표지로 되돌렸어요.');
+  toast('기본 이미지로 되돌렸어요.');
 };
 
 window.deleteOwned = function(id) {
