@@ -1431,6 +1431,7 @@ window.closeModal = id => document.getElementById(id).classList.remove('open');
 window.openLogDetail = function(logId) {
   const l = state.logs.find(x => x.id === logId);
   if (!l) return;
+  window._openDetailTarget = 'log:' + l.id;
   const imgKey = l.bookId || l.id;
   const imgs = state.images[imgKey] || {};
   const body = document.getElementById('detailModalBody');
@@ -1543,6 +1544,7 @@ window.openLogDetail = function(logId) {
 window.openOwnedDetail = function(bookId) {
   const b = state.owned.find(x => x.id === bookId);
   if (!b) return;
+  window._openDetailTarget = 'owned:' + b.id;
   const imgs = state.images[b.id] || {};
   const body = document.getElementById('detailModalBody');
   body.innerHTML = `
@@ -2294,27 +2296,140 @@ window.toggleAllScanItems = function() {
   openShelfScanModal();
 };
 
-async function fetchBookInfoByQuery(title, author, isbn) {
+function cleanBookTitle(t) {
+  return String(t || '')
+    .replace(/\s*[\(\[【].*?[\)\]】]\s*/g, ' ')
+    .replace(/\s*[:\-–—]\s*.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanAuthorName(a) {
+  if (!a || a === '미상') return '';
+  return String(a)
+    .replace(/\s*[\(\[].*?[\)\]]\s*/g, ' ')
+    .replace(/\s*(지은이|지음|저자|저|글|엮음|편저|옮김|역|감수)\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeCoverUrl(url) {
+  if (!url) return '';
+  return url.replace(/^http:\/\//i, 'https://').replace(/&edge=curl/gi, '');
+}
+
+async function queryGoogleBooks(q) {
   try {
-    const q = isbn ? `isbn:${isbn}` : (`intitle:${title}` + (author && author !== '미상' ? `+inauthor:${author}` : ''));
-    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=3`);
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=8`);
+    if (!r.ok) return null;
     const d = await r.json();
+    let bestMeta = null;
     for (const item of (d.items || [])) {
       const v = item.volumeInfo;
       if (!v) continue;
-      const thumb = v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '';
+      const rawThumb = v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '';
+      const cover = normalizeCoverUrl(rawThumb);
       const isbn13 = (v.industryIdentifiers || []).find(i => i.type === 'ISBN_13')?.identifier || (v.industryIdentifiers || [])[0]?.identifier || '';
-      return {
-        cover: thumb ? thumb.replace(/^http:\/\//i, 'https://') : '',
+      const meta = {
+        cover,
         publisher: v.publisher || '',
         pubDate: v.publishedDate || '',
         isbn: isbn13,
         pages: Number(v.pageCount) || 0,
         description: v.description || ''
       };
+      if (cover) {
+        return {
+          cover,
+          publisher: meta.publisher || bestMeta?.publisher || '',
+          pubDate: meta.pubDate || bestMeta?.pubDate || '',
+          isbn: meta.isbn || bestMeta?.isbn || '',
+          pages: meta.pages || bestMeta?.pages || 0,
+          description: meta.description || bestMeta?.description || ''
+        };
+      }
+      if (!bestMeta) bestMeta = meta;
+    }
+    return bestMeta;
+  } catch (e) {}
+  return null;
+}
+
+async function queryOpenLibraryCover(title, author) {
+  try {
+    const params = new URLSearchParams({ title, limit: '5' });
+    if (author) params.set('author', author);
+    const r = await fetch(`https://openlibrary.org/search.json?${params.toString()}`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    for (const doc of (d.docs || [])) {
+      if (doc.cover_i) {
+        return {
+          cover: `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`,
+          publisher: Array.isArray(doc.publisher) ? (doc.publisher[0] || '') : '',
+          pubDate: doc.first_publish_year ? String(doc.first_publish_year) : '',
+          isbn: Array.isArray(doc.isbn) ? (doc.isbn.find(x => x.length === 13) || doc.isbn[0] || '') : '',
+          pages: Number(doc.number_of_pages_median) || 0,
+          description: ''
+        };
+      }
     }
   } catch (e) {}
   return null;
+}
+
+async function fetchBookInfoByQuery(title, author, isbn) {
+  const rawTitle = String(title || '').trim();
+  const shortTitle = cleanBookTitle(rawTitle);
+  const authorName = cleanAuthorName(author);
+
+  const queries = [];
+  if (isbn) queries.push(`isbn:${isbn}`);
+  if (rawTitle) {
+    if (authorName) queries.push(`intitle:${rawTitle}+inauthor:${authorName}`);
+    queries.push(`intitle:${rawTitle}`);
+    if (shortTitle && shortTitle !== rawTitle) {
+      if (authorName) queries.push(`intitle:${shortTitle}+inauthor:${authorName}`);
+      queries.push(`intitle:${shortTitle}`);
+    }
+    if (authorName) queries.push(`${shortTitle || rawTitle} ${authorName}`);
+    queries.push(shortTitle || rawTitle);
+  }
+
+  let fallbackMeta = null;
+  const seen = new Set();
+  for (const q of queries) {
+    if (!q || seen.has(q)) continue;
+    seen.add(q);
+    const res = await queryGoogleBooks(q);
+    if (!res) continue;
+    if (res.cover) {
+      return {
+        cover: res.cover,
+        publisher: res.publisher || fallbackMeta?.publisher || '',
+        pubDate: res.pubDate || fallbackMeta?.pubDate || '',
+        isbn: res.isbn || fallbackMeta?.isbn || '',
+        pages: res.pages || fallbackMeta?.pages || 0,
+        description: res.description || fallbackMeta?.description || ''
+      };
+    }
+    if (!fallbackMeta) fallbackMeta = res;
+  }
+
+  if (shortTitle || rawTitle) {
+    const ol = await queryOpenLibraryCover(shortTitle || rawTitle, authorName);
+    if (ol?.cover) {
+      return {
+        cover: ol.cover,
+        publisher: fallbackMeta?.publisher || ol.publisher || '',
+        pubDate: fallbackMeta?.pubDate || ol.pubDate || '',
+        isbn: fallbackMeta?.isbn || ol.isbn || '',
+        pages: fallbackMeta?.pages || ol.pages || 0,
+        description: fallbackMeta?.description || ''
+      };
+    }
+  }
+  return fallbackMeta;
 }
 
 window.autoFetchCover = async function(bookId, title, author, reopenTarget) {
@@ -2426,25 +2541,40 @@ window.commitShelfScan = async function() {
 
   // Fetch cover & bookstore metadata in background
   let coverCount = 0;
+  let metaCount = 0;
   for (const nb of created) {
-    const info = await fetchBookInfoByQuery(nb.title, nb.author);
+    const info = await fetchBookInfoByQuery(nb.title, nb.author, nb.isbn);
     if (info) {
       if (info.cover) {
         if (!state.images[nb.id]) state.images[nb.id] = {};
         state.images[nb.id].cover = info.cover;
         coverCount++;
       }
-      if (!nb.publisher && info.publisher) nb.publisher = info.publisher;
+      if (!nb.publisher && info.publisher) { nb.publisher = info.publisher; metaCount++; }
       if (!nb.pubDate && info.pubDate) nb.pubDate = info.pubDate;
       if (!nb.isbn && info.isbn) nb.isbn = info.isbn;
       if (!nb.description && info.description) nb.description = info.description;
       if ((!nb.pages || nb.pages === 240) && info.pages) nb.pages = info.pages;
+      const linkedLog = state.logs.find(x => x.bookId === nb.id || x.id === nb.id);
+      if (linkedLog) {
+        if (!linkedLog.publisher && nb.publisher) linkedLog.publisher = nb.publisher;
+        if (!linkedLog.pubDate && nb.pubDate) linkedLog.pubDate = nb.pubDate;
+        if (!linkedLog.isbn && nb.isbn) linkedLog.isbn = nb.isbn;
+        if (!linkedLog.description && nb.description) linkedLog.description = nb.description;
+      }
     }
   }
   saveOwned();
+  saveLogs();
   if (coverCount > 0) saveImages();
   renderAll();
-  if (coverCount > 0) toast(`표지·서점 정보 ${coverCount}건도 자동으로 채웠어요!`);
+  const detailModalEl = document.getElementById('detailModal');
+  if (detailModalEl?.classList.contains('open') && window._openDetailTarget) {
+    reopenDetailModal(window._openDetailTarget);
+  }
+  if (coverCount > 0) toast(`표지 ${coverCount}건·서점 정보를 자동으로 채웠어요!`);
+  else if (metaCount > 0) toast('서점 정보는 채웠고, 표지는 상세 화면에서 [🔍 인터넷 표지 찾기]로 다시 찾아보세요.');
+  else toast('자동 표지를 찾지 못했어요. 상세 화면에서 [🔍 인터넷 표지 찾기]를 눌러 보세요.');
 };
 
 function renderAll() {
