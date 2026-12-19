@@ -2318,9 +2318,41 @@ function normalizeCoverUrl(url) {
   return url.replace(/^http:\/\//i, 'https://').replace(/&edge=curl/gi, '');
 }
 
+function normalizeIsbn13(val) {
+  const digits = String(val || '').replace(/[^0-9]/g, '');
+  return /^97[89]\d{10}$/.test(digits) ? digits : '';
+}
+
+function verifyImageUrl(url) {
+  return new Promise(resolve => {
+    if (!url) { resolve(false); return; }
+    const img = new Image();
+    let done = false;
+    const finish = ok => { if (!done) { done = true; resolve(ok); } };
+    const timer = setTimeout(() => finish(false), 5000);
+    img.onload = () => {
+      clearTimeout(timer);
+      finish((img.naturalWidth || 0) > 20 && (img.naturalHeight || 0) > 20);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      finish(false);
+    };
+    img.src = url;
+  });
+}
+
+async function tryKyoboCoverByIsbn(isbn) {
+  const cleanIsbn = normalizeIsbn13(isbn);
+  if (!cleanIsbn) return '';
+  const url = `https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/${cleanIsbn}.jpg`;
+  return (await verifyImageUrl(url)) ? url : '';
+}
+
 async function queryGoogleBooks(q) {
   try {
-    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=8`);
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6`);
+    if (r.status === 429) return { rateLimited: true };
     if (!r.ok) return null;
     const d = await r.json();
     let bestMeta = null;
@@ -2350,8 +2382,63 @@ async function queryGoogleBooks(q) {
       }
       if (!bestMeta) bestMeta = meta;
     }
+    if (bestMeta && !bestMeta.cover && bestMeta.isbn) {
+      bestMeta.cover = await tryKyoboCoverByIsbn(bestMeta.isbn);
+    }
     return bestMeta;
   } catch (e) {}
+  return null;
+}
+
+async function queryGeminiBookSearch(title, author, isbn) {
+  const key = (localStorage.getItem('lib_gemini_key_v1') || '').trim();
+  if (!key || (!title && !isbn)) return null;
+  const prompt = [
+    '한국 서점(교보문고·알라딘·예스24) 또는 출판사 정보에서 아래 책의 정확한 서지 정보와 ISBN-13을 웹 검색으로 찾아 순수 JSON 객체만 출력하세요. 다른 설명은 쓰지 마세요.',
+    `제목: ${title || '(미상)'}`,
+    author ? `저자: ${author}` : '',
+    isbn ? `ISBN: ${isbn}` : '',
+    '형식: {"title":"","author":"","translator":"","publisher":"","pubDate":"YYYY-MM-DD","isbn13":"979... 또는 978... 13자리 숫자만","pages":0,"description":"2~3문장 책 소개","authorBio":"1~2문장 저자/역자 소개"}'
+  ].filter(Boolean).join('\n');
+
+  const payload = {
+    contents: [{ parts: [{ text: prompt }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: { maxOutputTokens: 1024 }
+  };
+
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-2.5-flash']) {
+    try {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) {
+        if (resp.status === 404 || resp.status === 400) continue;
+        return null;
+      }
+      const data = await resp.json();
+      const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      const m = text.match(/\{[\s\S]*\}/);
+      if (!m) continue;
+      const obj = JSON.parse(m[0]);
+      const isbn13 = normalizeIsbn13(obj.isbn13 || isbn);
+      const cover = isbn13 ? await tryKyoboCoverByIsbn(isbn13) : '';
+      return {
+        cover,
+        title: String(obj.title || '').trim(),
+        author: String(obj.author || '').trim(),
+        translator: String(obj.translator || '').trim(),
+        publisher: String(obj.publisher || '').trim(),
+        pubDate: String(obj.pubDate || '').trim(),
+        isbn: isbn13 || String(obj.isbn13 || '').trim(),
+        pages: Number(obj.pages) || 0,
+        description: String(obj.description || '').trim(),
+        authorBio: String(obj.authorBio || '').trim()
+      };
+    } catch (e) {}
+  }
   return null;
 }
 
@@ -2383,26 +2470,26 @@ async function fetchBookInfoByQuery(title, author, isbn) {
   const shortTitle = cleanBookTitle(rawTitle);
   const authorName = cleanAuthorName(author);
 
-  const queries = [];
-  if (isbn) queries.push(`isbn:${isbn}`);
-  if (rawTitle) {
-    if (authorName) queries.push(`intitle:${rawTitle}+inauthor:${authorName}`);
-    queries.push(`intitle:${rawTitle}`);
-    if (shortTitle && shortTitle !== rawTitle) {
-      if (authorName) queries.push(`intitle:${shortTitle}+inauthor:${authorName}`);
-      queries.push(`intitle:${shortTitle}`);
-    }
-    if (authorName) queries.push(`${shortTitle || rawTitle} ${authorName}`);
-    queries.push(shortTitle || rawTitle);
+  let fallbackMeta = null;
+  if (isbn) {
+    const kyobo = await tryKyoboCoverByIsbn(isbn);
+    if (kyobo) fallbackMeta = { cover: kyobo, isbn: normalizeIsbn13(isbn) || isbn, publisher: '', pubDate: '', pages: 0, description: '' };
   }
 
-  let fallbackMeta = null;
+  // 1. Google Books (최대 2회만 호출해 429 방지)
+  const queries = [];
+  if (isbn) queries.push(`isbn:${isbn}`);
+  else if (rawTitle) {
+    if (authorName) queries.push(`intitle:${shortTitle || rawTitle}+inauthor:${authorName}`);
+    queries.push(shortTitle || rawTitle);
+  }
   const seen = new Set();
   for (const q of queries) {
     if (!q || seen.has(q)) continue;
     seen.add(q);
     const res = await queryGoogleBooks(q);
     if (!res) continue;
+    if (res.rateLimited) break;
     if (res.cover) {
       return {
         cover: res.cover,
@@ -2416,7 +2503,27 @@ async function fetchBookInfoByQuery(title, author, isbn) {
     if (!fallbackMeta) fallbackMeta = res;
   }
 
-  if (shortTitle || rawTitle) {
+  // 2. Gemini Google Search Grounding + 교보문고 CDN 표지 (한국 도서에 매우 강함)
+  if (!fallbackMeta?.cover || !fallbackMeta?.publisher) {
+    const gm = await queryGeminiBookSearch(shortTitle || rawTitle, authorName, fallbackMeta?.isbn || isbn);
+    if (gm) {
+      const merged = {
+        cover: gm.cover || fallbackMeta?.cover || '',
+        author: gm.author || '',
+        translator: gm.translator || '',
+        publisher: fallbackMeta?.publisher || gm.publisher || '',
+        pubDate: fallbackMeta?.pubDate || gm.pubDate || '',
+        isbn: fallbackMeta?.isbn || gm.isbn || '',
+        pages: fallbackMeta?.pages || gm.pages || 0,
+        description: fallbackMeta?.description || gm.description || '',
+        authorBio: gm.authorBio || ''
+      };
+      if (merged.cover || merged.publisher || merged.description) return merged;
+    }
+  }
+
+  // 3. OpenLibrary fallback
+  if (!fallbackMeta?.cover && (shortTitle || rawTitle)) {
     const ol = await queryOpenLibraryCover(shortTitle || rawTitle, authorName);
     if (ol?.cover) {
       return {
@@ -2433,10 +2540,14 @@ async function fetchBookInfoByQuery(title, author, isbn) {
 }
 
 window.autoFetchCover = async function(bookId, title, author, reopenTarget) {
+  const curTitle = document.getElementById('editOwnedTitle')?.value?.trim() || document.getElementById('editLogTitle')?.value?.trim() || title;
+  const curAuthor = document.getElementById('editOwnedAuthor')?.value?.trim() || document.getElementById('editLogAuthor')?.value?.trim() || author;
+  const curIsbn = document.getElementById('editOwnedIsbn')?.value?.trim() || state.owned.find(x => x.id === bookId)?.isbn || state.logs.find(x => x.id === bookId || x.bookId === bookId)?.isbn || '';
   toast('인터넷에서 표지·책 정보를 찾는 중...');
-  const info = await fetchBookInfoByQuery(title, author);
+  const info = await fetchBookInfoByQuery(curTitle, curAuthor, curIsbn);
   if (!info || (!info.cover && !info.publisher && !info.description)) {
-    toast('인터넷에서 정보를 찾지 못했어요. 직접 입력·업로드해 주세요.');
+    const hasKey = !!(localStorage.getItem('lib_gemini_key_v1') || '').trim();
+    toast(hasKey ? '인터넷에서 정보를 찾지 못했어요. 제목·저자·ISBN을 확인해 주세요.' : '찾지 못했어요. 책장 스캔에 Gemini 키를 넣으면 한국 책 검색도 더 정확해져요.');
     return;
   }
   if (info.cover) {
@@ -2446,24 +2557,30 @@ window.autoFetchCover = async function(bookId, title, author, reopenTarget) {
   }
   const b = state.owned.find(x => x.id === bookId);
   if (b) {
+    if ((!b.author || b.author === '미상') && info.author) b.author = info.author;
+    if (!b.translator && info.translator) b.translator = info.translator;
     if (!b.publisher && info.publisher) b.publisher = info.publisher;
     if (!b.pubDate && info.pubDate) b.pubDate = info.pubDate;
     if (!b.isbn && info.isbn) b.isbn = info.isbn;
     if (!b.description && info.description) b.description = info.description;
+    if (!b.authorBio && info.authorBio) b.authorBio = info.authorBio;
     if ((!b.pages || b.pages === 240 || b.pages === 220) && info.pages) b.pages = info.pages;
     saveOwned();
   }
   const l = state.logs.find(x => x.id === bookId || x.bookId === bookId);
   if (l) {
+    if ((!l.author || l.author === '미상') && info.author) l.author = info.author;
+    if (!l.translator && info.translator) l.translator = info.translator;
     if (!l.publisher && info.publisher) l.publisher = info.publisher;
     if (!l.pubDate && info.pubDate) l.pubDate = info.pubDate;
     if (!l.isbn && info.isbn) l.isbn = info.isbn;
     if (!l.description && info.description) l.description = info.description;
+    if (!l.authorBio && info.authorBio) l.authorBio = info.authorBio;
     saveLogs();
   }
   reopenDetailModal(reopenTarget, bookId);
   renderAll();
-  toast(info.cover ? '표지와 책 정보를 반영했어요!' : '책 정보를 채웠어요!');
+  toast(info.cover ? '표지와 책 정보를 반영했어요!' : '책 정보는 채웠어요. 표지는 직접 업로드하거나 ISBN을 확인해 주세요.');
 };
 
 function cropSpineFromDataUrl(srcDataUrl, bbox) {
