@@ -763,7 +763,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v5</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v6</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -935,7 +935,12 @@
     <label class="field-lbl">시트 데이터 가져오기 (CSV/TSV/JSON 붙여넣기)</label>
     <textarea id="sheetsImportArea" class="textarea" placeholder="제목,저자,장르,판형,페이지,서재(mine/family),상태(unread/reading/done)&#10;예) 자전거 여행기,홍길동,여행/에세이,종이책,220,mine,unread"></textarea>
     <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">
-      <label class="field-lbl" style="margin:0;">한국 책 표지·정보 자동 검색용 카카오 REST API 키 (내 폰에만 저장)</label>
+      <label class="field-lbl" style="margin:0;">한국 책 표지·정보 자동 검색용 도서관 정보나루 API 키 (영구 무료 · 내 폰에만 저장)</label>
+      <div style="display:flex;gap:6px;">
+        <input id="d4lApiKeySheet" class="input" type="password" placeholder="도서관 정보나루 authKey 입력" value="" style="min-width:0;">
+        <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveD4lKey('d4lApiKeySheet')">키 저장</button>
+      </div>
+      <label class="field-lbl" style="margin:4px 0 0;">카카오 REST API 키 (선택 · 기존 보유 시)</label>
       <div style="display:flex;gap:6px;">
         <input id="kakaoApiKeySheet" class="input" type="password" placeholder="카카오 REST API 키 입력" value="" style="min-width:0;">
         <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveKakaoKey('kakaoApiKeySheet')">키 저장</button>
@@ -2174,7 +2179,12 @@ function openShelfScanModal() {
         <input id="scanApiKey" class="input" type="password" placeholder="AIza... (aistudio.google.com 무료 발급)" value="${esc(savedKey)}" style="min-width:0;">
         <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveGeminiKey()">키 저장</button>
       </div>
-      <label class="field-lbl" style="margin:4px 0 0;">한국 책 표지·정보용 카카오 REST API 키 (선택 · 하루 3만건 무료)</label>
+      <label class="field-lbl" style="margin:4px 0 0;">한국 책 표지·정보용 도서관 정보나루 API 키 (영구 무료)</label>
+      <div style="display:flex;gap:6px;">
+        <input id="scanD4lKey" class="input" type="password" placeholder="도서관 정보나루 authKey" value="${esc(localStorage.getItem('lib_d4l_key_v1') || '')}" style="min-width:0;">
+        <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveD4lKey('scanD4lKey')">키 저장</button>
+      </div>
+      <label class="field-lbl" style="margin:4px 0 0;">카카오 REST API 키 (선택)</label>
       <div style="display:flex;gap:6px;">
         <input id="scanKakaoKey" class="input" type="password" placeholder="카카오 REST API 키" value="${esc(localStorage.getItem('lib_kakao_key_v1') || '')}" style="min-width:0;">
         <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveKakaoKey('scanKakaoKey')">키 저장</button>
@@ -2224,6 +2234,18 @@ window.saveGeminiKey = function() {
   if (k) localStorage.setItem('lib_gemini_key_v1', k);
   else localStorage.removeItem('lib_gemini_key_v1');
   toast(k ? 'Gemini API 키를 저장했어요.' : 'API 키를 지웠어요.');
+};
+
+window.saveD4lKey = function(inputId) {
+  const el = document.getElementById(inputId);
+  const k = (el ? el.value : '').trim();
+  if (k) localStorage.setItem('lib_d4l_key_v1', k);
+  else localStorage.removeItem('lib_d4l_key_v1');
+  const sheetEl = document.getElementById('d4lApiKeySheet');
+  const scanEl = document.getElementById('scanD4lKey');
+  if (sheetEl && sheetEl !== el) sheetEl.value = k;
+  if (scanEl && scanEl !== el) scanEl.value = k;
+  toast(k ? '도서관 정보나루 API 키를 저장했어요!' : '도서관 정보나루 API 키를 지웠어요.');
 };
 
 window.saveKakaoKey = function(inputId) {
@@ -2497,6 +2519,70 @@ async function queryOpenLibraryCover(title, author) {
   return null;
 }
 
+async function queryData4LibraryBooks(title, author, isbn, diag) {
+  const key = (localStorage.getItem('lib_d4l_key_v1') || '').trim();
+  if (!key) {
+    if (diag) diag.push('정보나루키없음');
+    return null;
+  }
+  const cleanIsbn = normalizeIsbn13(isbn);
+  try {
+    const params = new URLSearchParams({ authKey: key, format: 'json', pageNo: '1', pageSize: '8' });
+    if (cleanIsbn) params.set('isbn13', cleanIsbn);
+    else {
+      if (title) params.set('title', title);
+      if (author) params.set('author', author);
+      if (!title && !author) return null;
+    }
+    const r = await fetch(`https://data4library.kr/api/srchBooks?${params.toString()}`);
+    if (!r.ok) {
+      if (diag) diag.push(`정보나루:${r.status}`);
+      return null;
+    }
+    const d = await r.json();
+    const resp = d.response || {};
+    if (resp.error) {
+      if (diag) diag.push(`정보나루:${resp.error}`);
+      return null;
+    }
+    const docs = (resp.docs || []).map(x => x.doc).filter(Boolean);
+    if (!docs.length) {
+      if (diag) diag.push('정보나루:0건');
+      return null;
+    }
+    const picked = docs.find(x => x.bookImageURL) || docs[0];
+    const isbn13 = normalizeIsbn13(picked.isbn13 || cleanIsbn);
+    let cover = isbn13 ? await tryKyoboCoverByIsbn(isbn13) : '';
+    if (!cover && picked.bookImageURL) cover = normalizeCoverUrl(picked.bookImageURL);
+    let description = '';
+    if (isbn13) {
+      try {
+        const dr = await fetch(`https://data4library.kr/api/srchDtlList?authKey=${encodeURIComponent(key)}&isbn13=${encodeURIComponent(isbn13)}&format=json`);
+        if (dr.ok) {
+          const dd = await dr.json();
+          const detail = dd.response?.detail?.[0]?.book || {};
+          if (detail.description) description = String(detail.description).trim();
+        }
+      } catch (e) {}
+    }
+    return {
+      cover,
+      title: String(picked.bookname || '').trim(),
+      author: String(picked.authors || '').replace(/^지은이\s*:\s*/,'').trim(),
+      translator: '',
+      publisher: String(picked.publisher || '').trim(),
+      pubDate: String(picked.publication_year || '').trim(),
+      isbn: isbn13,
+      pages: 0,
+      description,
+      authorBio: ''
+    };
+  } catch (e) {
+    if (diag) diag.push('정보나루:err');
+  }
+  return null;
+}
+
 async function queryKakaoBooks(title, author, isbn, diag) {
   const key = (localStorage.getItem('lib_kakao_key_v1') || '').trim();
   if (!key) {
@@ -2557,7 +2643,23 @@ async function fetchBookInfoByQuery(title, author, isbn, diag) {
     if (kyobo) fallbackMeta = { cover: kyobo, isbn: normalizeIsbn13(isbn) || isbn, publisher: '', pubDate: '', pages: 0, description: '' };
   }
 
-  // 0. 카카오 도서 검색 API (한국 도서 최강 · CORS 지원)
+  // 0. 국립중앙도서관 도서관 정보나루 API (영구 무료 · CORS 지원)
+  const d4l = await queryData4LibraryBooks(shortTitle || rawTitle, authorName, fallbackMeta?.isbn || isbn, diag);
+  if (d4l && (d4l.cover || d4l.publisher || d4l.description)) {
+    return {
+      cover: d4l.cover || fallbackMeta?.cover || '',
+      author: d4l.author || '',
+      translator: d4l.translator || '',
+      publisher: d4l.publisher || fallbackMeta?.publisher || '',
+      pubDate: d4l.pubDate || fallbackMeta?.pubDate || '',
+      isbn: d4l.isbn || fallbackMeta?.isbn || '',
+      pages: d4l.pages || fallbackMeta?.pages || 0,
+      description: d4l.description || fallbackMeta?.description || '',
+      authorBio: ''
+    };
+  }
+
+  // 1. 카카오 도서 검색 API (선택)
   const kakao = await queryKakaoBooks(shortTitle || rawTitle, authorName, fallbackMeta?.isbn || isbn, diag);
   if (kakao && (kakao.cover || kakao.publisher || kakao.description)) {
     return {
