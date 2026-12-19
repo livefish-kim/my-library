@@ -760,7 +760,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관</div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v4</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -2390,9 +2390,12 @@ async function queryGoogleBooks(q) {
   return null;
 }
 
-async function queryGeminiBookSearch(title, author, isbn) {
+async function queryGeminiBookSearch(title, author, isbn, diag) {
   const key = (localStorage.getItem('lib_gemini_key_v1') || '').trim();
-  if (!key || (!title && !isbn)) return null;
+  if (!key || (!title && !isbn)) {
+    if (!key && diag) diag.push('Gemini 키 없음');
+    return null;
+  }
   const prompt = [
     '한국 서점(교보문고·알라딘·예스24) 또는 출판사 정보에서 아래 책의 정확한 서지 정보와 ISBN-13을 웹 검색으로 찾아 순수 JSON 객체만 출력하세요. 다른 설명은 쓰지 마세요.',
     `제목: ${title || '(미상)'}`,
@@ -2401,22 +2404,22 @@ async function queryGeminiBookSearch(title, author, isbn) {
     '형식: {"title":"","author":"","translator":"","publisher":"","pubDate":"YYYY-MM-DD","isbn13":"979... 또는 978... 13자리 숫자만","pages":0,"description":"2~3문장 책 소개","authorBio":"1~2문장 저자/역자 소개"}'
   ].filter(Boolean).join('\n');
 
-  const payload = {
+  const payloadWithSearch = {
     contents: [{ parts: [{ text: prompt }] }],
     tools: [{ google_search: {} }],
     generationConfig: { maxOutputTokens: 1024 }
   };
 
-  for (const model of ['gemini-3.5-flash-lite', 'gemini-2.5-flash']) {
+  for (const model of ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']) {
     try {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payloadWithSearch)
       });
       if (!resp.ok) {
-        if (resp.status === 404 || resp.status === 400) continue;
-        return null;
+        if (diag) diag.push(`${model}:${resp.status}`);
+        continue;
       }
       const data = await resp.json();
       const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
@@ -2437,7 +2440,9 @@ async function queryGeminiBookSearch(title, author, isbn) {
         description: String(obj.description || '').trim(),
         authorBio: String(obj.authorBio || '').trim()
       };
-    } catch (e) {}
+    } catch (e) {
+      if (diag) diag.push(`${model}:err`);
+    }
   }
   return null;
 }
@@ -2465,7 +2470,7 @@ async function queryOpenLibraryCover(title, author) {
   return null;
 }
 
-async function fetchBookInfoByQuery(title, author, isbn) {
+async function fetchBookInfoByQuery(title, author, isbn, diag) {
   const rawTitle = String(title || '').trim();
   const shortTitle = cleanBookTitle(rawTitle);
   const authorName = cleanAuthorName(author);
@@ -2489,7 +2494,10 @@ async function fetchBookInfoByQuery(title, author, isbn) {
     seen.add(q);
     const res = await queryGoogleBooks(q);
     if (!res) continue;
-    if (res.rateLimited) break;
+    if (res.rateLimited) {
+      if (diag) diag.push('GoogleBooks:429');
+      break;
+    }
     if (res.cover) {
       return {
         cover: res.cover,
@@ -2505,7 +2513,7 @@ async function fetchBookInfoByQuery(title, author, isbn) {
 
   // 2. Gemini Google Search Grounding + 교보문고 CDN 표지 (한국 도서에 매우 강함)
   if (!fallbackMeta?.cover || !fallbackMeta?.publisher) {
-    const gm = await queryGeminiBookSearch(shortTitle || rawTitle, authorName, fallbackMeta?.isbn || isbn);
+    const gm = await queryGeminiBookSearch(shortTitle || rawTitle, authorName, fallbackMeta?.isbn || isbn, diag);
     if (gm) {
       const merged = {
         cover: gm.cover || fallbackMeta?.cover || '',
@@ -2544,10 +2552,11 @@ window.autoFetchCover = async function(bookId, title, author, reopenTarget) {
   const curAuthor = document.getElementById('editOwnedAuthor')?.value?.trim() || document.getElementById('editLogAuthor')?.value?.trim() || author;
   const curIsbn = document.getElementById('editOwnedIsbn')?.value?.trim() || state.owned.find(x => x.id === bookId)?.isbn || state.logs.find(x => x.id === bookId || x.bookId === bookId)?.isbn || '';
   toast('인터넷에서 표지·책 정보를 찾는 중...');
-  const info = await fetchBookInfoByQuery(curTitle, curAuthor, curIsbn);
+  const diag = [];
+  const info = await fetchBookInfoByQuery(curTitle, curAuthor, curIsbn, diag);
   if (!info || (!info.cover && !info.publisher && !info.description)) {
-    const hasKey = !!(localStorage.getItem('lib_gemini_key_v1') || '').trim();
-    toast(hasKey ? '인터넷에서 정보를 찾지 못했어요. 제목·저자·ISBN을 확인해 주세요.' : '찾지 못했어요. 책장 스캔에 Gemini 키를 넣으면 한국 책 검색도 더 정확해져요.');
+    const reason = diag.length ? ` (${diag.join(', ')})` : '';
+    toast(`정보를 찾지 못했어요${reason}. ISBN 13자리를 입력하면 교보 표지를 바로 불러올 수 있어요.`);
     return;
   }
   if (info.cover) {
