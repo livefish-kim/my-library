@@ -743,8 +743,11 @@
     transform: translateX(-50%);
     background: var(--ink);
     color: var(--bg);
-    padding: 8px 14px;
-    border-radius: 999px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    max-width: min(90vw, 380px);
+    text-align: center;
+    line-height: 1.4;
     font-size: 12.5px;
     font-weight: 700;
     z-index: 80;
@@ -760,7 +763,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v4</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v5</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -931,6 +934,13 @@
     </div>
     <label class="field-lbl">시트 데이터 가져오기 (CSV/TSV/JSON 붙여넣기)</label>
     <textarea id="sheetsImportArea" class="textarea" placeholder="제목,저자,장르,판형,페이지,서재(mine/family),상태(unread/reading/done)&#10;예) 자전거 여행기,홍길동,여행/에세이,종이책,220,mine,unread"></textarea>
+    <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">
+      <label class="field-lbl" style="margin:0;">한국 책 표지·정보 자동 검색용 카카오 REST API 키 (내 폰에만 저장)</label>
+      <div style="display:flex;gap:6px;">
+        <input id="kakaoApiKeySheet" class="input" type="password" placeholder="카카오 REST API 키 입력" value="" style="min-width:0;">
+        <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveKakaoKey('kakaoApiKeySheet')">키 저장</button>
+      </div>
+    </div>
     <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
       <button class="btn danger sm" id="btnClearAll">🗑️ 샘플·전체 비우기</button>
       <button class="btn primary" id="btnImportData">가져와서 서재에 반영</button>
@@ -2164,6 +2174,11 @@ function openShelfScanModal() {
         <input id="scanApiKey" class="input" type="password" placeholder="AIza... (aistudio.google.com 무료 발급)" value="${esc(savedKey)}" style="min-width:0;">
         <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveGeminiKey()">키 저장</button>
       </div>
+      <label class="field-lbl" style="margin:4px 0 0;">한국 책 표지·정보용 카카오 REST API 키 (선택 · 하루 3만건 무료)</label>
+      <div style="display:flex;gap:6px;">
+        <input id="scanKakaoKey" class="input" type="password" placeholder="카카오 REST API 키" value="${esc(localStorage.getItem('lib_kakao_key_v1') || '')}" style="min-width:0;">
+        <button type="button" class="btn sm" style="white-space:nowrap;" onclick="saveKakaoKey('scanKakaoKey')">키 저장</button>
+      </div>
       <button type="button" class="btn green" id="btnRunShelfScan" ${(!scanState.dataUrl || scanState.busy) ? 'disabled style="opacity:.5;"' : ''} onclick="runShelfScan()">
         ${scanState.busy ? '⏳ 책등 읽는 중...' : '✨ 사진에서 책 목록 자동 인식'}
       </button>
@@ -2209,6 +2224,18 @@ window.saveGeminiKey = function() {
   if (k) localStorage.setItem('lib_gemini_key_v1', k);
   else localStorage.removeItem('lib_gemini_key_v1');
   toast(k ? 'Gemini API 키를 저장했어요.' : 'API 키를 지웠어요.');
+};
+
+window.saveKakaoKey = function(inputId) {
+  const el = document.getElementById(inputId);
+  const k = (el ? el.value : '').trim();
+  if (k) localStorage.setItem('lib_kakao_key_v1', k);
+  else localStorage.removeItem('lib_kakao_key_v1');
+  const sheetEl = document.getElementById('kakaoApiKeySheet');
+  const scanEl = document.getElementById('scanKakaoKey');
+  if (sheetEl && sheetEl !== el) sheetEl.value = k;
+  if (scanEl && scanEl !== el) scanEl.value = k;
+  toast(k ? '카카오 책 검색 API 키를 저장했어요!' : '카카오 API 키를 지웠어요.');
 };
 
 window.handleShelfPhotoPick = function(input) {
@@ -2470,6 +2497,55 @@ async function queryOpenLibraryCover(title, author) {
   return null;
 }
 
+async function queryKakaoBooks(title, author, isbn, diag) {
+  const key = (localStorage.getItem('lib_kakao_key_v1') || '').trim();
+  if (!key) {
+    if (diag) diag.push('카카오키없음');
+    return null;
+  }
+  const cleanIsbn = normalizeIsbn13(isbn);
+  const q = cleanIsbn || [title, author].filter(Boolean).join(' ').trim();
+  if (!q) return null;
+  try {
+    const params = new URLSearchParams({ query: q, size: '8' });
+    if (cleanIsbn) params.set('target', 'isbn');
+    const r = await fetch(`https://dapi.kakao.com/v3/search/book?${params.toString()}`, {
+      headers: { Authorization: `KakaoAK ${key}` }
+    });
+    if (!r.ok) {
+      if (diag) diag.push(`Kakao:${r.status}`);
+      return null;
+    }
+    const d = await r.json();
+    const docs = d.documents || [];
+    if (!docs.length) {
+      if (diag) diag.push('Kakao:0건');
+      return null;
+    }
+    const picked = docs.find(x => x.thumbnail) || docs[0];
+    const isbnTokens = String(picked.isbn || '').trim().split(/\s+/);
+    const isbn13 = isbnTokens.find(x => /^97[89]\d{10}$/.test(x)) || cleanIsbn || isbnTokens[0] || '';
+    let cover = '';
+    if (isbn13) cover = await tryKyoboCoverByIsbn(isbn13);
+    if (!cover && picked.thumbnail) cover = normalizeCoverUrl(picked.thumbnail);
+    return {
+      cover,
+      title: String(picked.title || '').trim(),
+      author: Array.isArray(picked.authors) ? picked.authors.join(', ') : '',
+      translator: Array.isArray(picked.translators) ? picked.translators.join(', ') : '',
+      publisher: String(picked.publisher || '').trim(),
+      pubDate: picked.datetime ? String(picked.datetime).slice(0, 10) : '',
+      isbn: isbn13,
+      pages: 0,
+      description: String(picked.contents || '').trim(),
+      authorBio: ''
+    };
+  } catch (e) {
+    if (diag) diag.push('Kakao:err');
+  }
+  return null;
+}
+
 async function fetchBookInfoByQuery(title, author, isbn, diag) {
   const rawTitle = String(title || '').trim();
   const shortTitle = cleanBookTitle(rawTitle);
@@ -2479,6 +2555,22 @@ async function fetchBookInfoByQuery(title, author, isbn, diag) {
   if (isbn) {
     const kyobo = await tryKyoboCoverByIsbn(isbn);
     if (kyobo) fallbackMeta = { cover: kyobo, isbn: normalizeIsbn13(isbn) || isbn, publisher: '', pubDate: '', pages: 0, description: '' };
+  }
+
+  // 0. 카카오 도서 검색 API (한국 도서 최강 · CORS 지원)
+  const kakao = await queryKakaoBooks(shortTitle || rawTitle, authorName, fallbackMeta?.isbn || isbn, diag);
+  if (kakao && (kakao.cover || kakao.publisher || kakao.description)) {
+    return {
+      cover: kakao.cover || fallbackMeta?.cover || '',
+      author: kakao.author || '',
+      translator: kakao.translator || '',
+      publisher: kakao.publisher || fallbackMeta?.publisher || '',
+      pubDate: kakao.pubDate || fallbackMeta?.pubDate || '',
+      isbn: kakao.isbn || fallbackMeta?.isbn || '',
+      pages: kakao.pages || fallbackMeta?.pages || 0,
+      description: kakao.description || fallbackMeta?.description || '',
+      authorBio: kakao.authorBio || ''
+    };
   }
 
   // 1. Google Books (최대 2회만 호출해 429 방지)
