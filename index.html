@@ -2572,6 +2572,15 @@ window.runShelfScan = async function() {
       bbox: Array.isArray(x.bbox) && x.bbox.length === 4 ? x.bbox.map(Number) : null
     }));
     // 도서관 정보나루 API 키가 저장돼 있으면 저자 일치 + 제목 유사도 검증 후에만 교정 (최대 12권)
+    const cleanScanAuthor = s => String(s || '')
+      .replace(/^\s*(지은이|저자|글\s*·?\s*그림|글|저|엮은이|옮긴이|역자|역|편저)\s*[:：]\s*/gi, '')
+      .replace(/\s*\((지은이|저자|글|그림|옮긴이|역자|역|엮은이|지음|옮김)\)\s*/gi, '')
+      .replace(/\s*(지음|옮김|엮음)\s*$/g, '')
+      .split(/\s*[,;/]\s*/)[0]
+      .trim();
+    for (const it of parsed) {
+      if (it.author && it.author !== '미상') it.author = cleanScanAuthor(it.author) || it.author;
+    }
     const d4lKey = (localStorage.getItem('lib_d4l_key_v1') || '').trim();
     if (d4lKey && parsed.length) {
       let fixed = 0;
@@ -2579,12 +2588,18 @@ window.runShelfScan = async function() {
       for (let i = 0; i < Math.min(parsed.length, 12); i++) {
         const it = parsed[i];
         try {
-          const authParam = (it.author && it.author !== '미상') ? `&author=${encodeURIComponent(it.author)}` : '';
-          const r = await fetch(`https://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(d4lKey)}&title=${encodeURIComponent(it.title)}${authParam}&pageNo=1&pageSize=5&format=json`);
-          const j = await r.json();
-          const docs = (j?.response?.docs || []).map(d => d.doc).filter(Boolean);
+          const authQ = (it.author && it.author !== '미상') ? cleanScanAuthor(it.author) : '';
+          const authParam = authQ ? `&author=${encodeURIComponent(authQ)}` : '';
+          let r = await fetch(`https://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(d4lKey)}&title=${encodeURIComponent(it.title)}${authParam}&pageNo=1&pageSize=5&format=json`);
+          let j = await r.json();
+          let docs = (j?.response?.docs || []).map(d => d.doc).filter(Boolean);
+          if (!docs.length && authQ && it.title) {
+            r = await fetch(`https://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(d4lKey)}&title=${encodeURIComponent(it.title)}&pageNo=1&pageSize=5&format=json`);
+            j = await r.json();
+            docs = (j?.response?.docs || []).map(d => d.doc).filter(Boolean);
+          }
           const wantT = nrm(it.title);
-          const wantA = (it.author && it.author !== '미상') ? nrm(it.author) : '';
+          const wantA = authQ ? nrm(authQ) : '';
           const matched = docs.find(doc => {
             const docT = nrm(String(doc.bookname || '').split(/\s+-\s+|\s*:\s*/)[0]);
             const docA = nrm(doc.authors || '');
@@ -2795,6 +2810,15 @@ async function queryOpenLibraryCover(title, author) {
   return null;
 }
 
+function cleanAuthorQuery(s) {
+  return String(s || '')
+    .replace(/^\s*(지은이|저자|글\s*·?\s*그림|글|저|엮은이|옮긴이|역자|역|편저)\s*[:：]\s*/gi, '')
+    .replace(/\s*\((지은이|저자|글|그림|옮긴이|역자|역|엮은이|지음|옮김)\)\s*/gi, '')
+    .replace(/\s*(지음|옮김|엮음)\s*$/g, '')
+    .split(/\s*[,;/]\s*/)[0]
+    .trim();
+}
+
 async function queryData4LibraryBooks(title, author, isbn, diag) {
   const key = (localStorage.getItem('lib_d4l_key_v1') || '').trim();
   if (!key) {
@@ -2802,26 +2826,39 @@ async function queryData4LibraryBooks(title, author, isbn, diag) {
     return null;
   }
   const cleanIsbn = normalizeIsbn13(isbn);
+  const cleanAuth = cleanAuthorQuery(author);
   try {
-    const params = new URLSearchParams({ authKey: key, format: 'json', pageNo: '1', pageSize: '8' });
-    if (cleanIsbn) params.set('isbn13', cleanIsbn);
-    else {
-      if (title) params.set('title', title);
-      if (author) params.set('author', author);
-      if (!title && !author) return null;
-    }
-    const r = await fetch(`https://data4library.kr/api/srchBooks?${params.toString()}`);
-    if (!r.ok) {
-      if (diag) diag.push(`정보나루:${r.status}`);
+    const fetchD4L = async (useAuth) => {
+      const params = new URLSearchParams({ authKey: key, format: 'json', pageNo: '1', pageSize: '8' });
+      if (cleanIsbn) params.set('isbn13', cleanIsbn);
+      else {
+        if (title) params.set('title', title);
+        if (useAuth && cleanAuth) params.set('author', cleanAuth);
+        if (!title && !(useAuth && cleanAuth)) return { empty: true };
+      }
+      const r = await fetch(`https://data4library.kr/api/srchBooks?${params.toString()}`);
+      if (!r.ok) return { status: r.status };
+      const d = await r.json();
+      const resp = d.response || {};
+      if (resp.error) return { error: resp.error };
+      return { docs: (resp.docs || []).map(x => x.doc).filter(Boolean) };
+    };
+    let res = await fetchD4L(true);
+    if (res.empty) return null;
+    if (res.status) {
+      if (diag) diag.push(`정보나루:${res.status}`);
       return null;
     }
-    const d = await r.json();
-    const resp = d.response || {};
-    if (resp.error) {
-      if (diag) diag.push(`정보나루:${resp.error}`);
+    if (res.error) {
+      if (diag) diag.push(`정보나루:${res.error}`);
       return null;
     }
-    const docs = (resp.docs || []).map(x => x.doc).filter(Boolean);
+    let docs = res.docs || [];
+    // 저자명이 접두어/공동저자/영문 표기 등으로 안 맞으면 제목만으로 1회 재시도
+    if (!docs.length && !cleanIsbn && title && cleanAuth) {
+      const retry = await fetchD4L(false);
+      if (retry.docs?.length) docs = retry.docs;
+    }
     if (!docs.length) {
       if (diag) diag.push('정보나루:0건');
       return null;
