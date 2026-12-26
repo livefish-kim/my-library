@@ -757,13 +757,73 @@
   }
   .toast.show { opacity: 1; }
   .empty-state { text-align: center; padding: 24px 12px; color: var(--ink-3); font-size: 13px; }
+
+  /* ---------- Swipeable Book Rows (v7) ---------- */
+  .swipe-row {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--surface);
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .swipe-actions-left,
+  .swipe-actions-right {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: stretch;
+    z-index: 1;
+  }
+  .swipe-actions-left { left: 0; }
+  .swipe-actions-right { right: 0; }
+  .swipe-btn {
+    min-width: 68px;
+    border: none;
+    color: #fff;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    padding: 0 12px;
+    white-space: nowrap;
+    transition: background 0.15s ease, min-width 0.15s ease;
+  }
+  .swipe-btn:active { filter: brightness(0.92); }
+  .swipe-btn-edit { background: #2b6cb0; }
+  .swipe-btn-del { background: #c53030; }
+  .swipe-btn-del.confirming { background: #9b2c2c; min-width: 84px; }
+  .swipe-btn-status { background: #2f855a; min-width: 78px; }
+  .swipe-btn-done { background: #b7791f; min-width: 78px; }
+  .swipe-content {
+    position: relative;
+    z-index: 2;
+    background: var(--surface);
+    border-radius: 14px;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .swipe-content.dragging { transition: none; }
+  .swipe-hint {
+    font-size: 11px;
+    color: var(--ink-3);
+    text-align: right;
+    margin: -4px 2px 6px;
+  }
 </style>
 </head>
 <body>
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v6</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v7</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -1194,21 +1254,32 @@ function renderLogTab() {
   if (state.logView === 'shelf') {
     cont.innerHTML = renderShelfHtml(filtered, 'log');
   } else if (state.logView === 'list') {
-    cont.innerHTML = `<div class="book-list">${filtered.map(l => {
+    cont.innerHTML = `<div class="swipe-hint">← 수정·삭제 · 상태/완독 →</div><div class="book-list">${filtered.map(l => {
       const img = state.images[l.bookId || l.id]?.cover;
       const bgStyle = img ? `background-image:url('${img}')` : `background:${l.color || '#6b4226'}`;
       const stTag = l.finishedAt ? `<span class="tag done">완독 ${l.finishedAt}</span>` : `<span class="tag reading">읽는중</span>`;
       const stars = l.rating ? '★'.repeat(l.rating) : '별점 미입력';
-      return `<div class="book-item" onclick="openLogDetail('${l.id}')">
-        <div class="cover-thumb" style="${bgStyle}">${img?'':esc(l.title.slice(0,8))}</div>
-        <div class="book-meta">
-          <div class="book-name">${esc(l.title)}</div>
-          <div class="book-sub">${esc(l.author)}${l.publisher?' · '+esc(l.publisher):''}${l.pubDate?' ('+esc(l.pubDate.slice(0,7))+')':''} · ${esc(l.genre)} · ${esc(l.format)}</div>
-          <div class="tag-row">${stTag}<span class="tag">${stars}</span>${l.loanDate?`<span class="tag">📅 대출 ${esc(l.loanDate)}${l.dueDate?' ~ '+esc(l.dueDate):''}</span>`:''}</div>
-          ${l.quote ? `<div class="book-sub" style="font-style:italic;margin-top:2px;">"${esc(l.quote)}"</div>` : ''}
+      const rightAction = l.finishedAt
+        ? `<button type="button" class="swipe-btn swipe-btn-edit" onclick="swipeEditLog('${l.id}')">✏️<span>수정</span></button>`
+        : `<button type="button" class="swipe-btn swipe-btn-done" onclick="swipeFinishLog('${l.id}')">✓<span>오늘 완독</span></button>`;
+      return `<div class="swipe-row" data-swipe-id="log-${esc(l.id)}">
+        <div class="swipe-actions-left">${rightAction}</div>
+        <div class="swipe-actions-right">
+          <button type="button" class="swipe-btn swipe-btn-edit" onclick="swipeEditLog('${l.id}')">✏️<span>수정</span></button>
+          <button type="button" class="swipe-btn swipe-btn-del" data-del-btn onclick="swipeDeleteLog(this,'${l.id}')">🗑️<span>삭제</span></button>
+        </div>
+        <div class="book-item swipe-content" onclick="if(!rowWasDragged(this))openLogDetail('${l.id}')">
+          <div class="cover-thumb" style="${bgStyle}">${img?'':esc(l.title.slice(0,8))}</div>
+          <div class="book-meta">
+            <div class="book-name">${esc(l.title)}</div>
+            <div class="book-sub">${esc(l.author)}${l.publisher?' · '+esc(l.publisher):''}${l.pubDate?' ('+esc(l.pubDate.slice(0,7))+')':''} · ${esc(l.genre)} · ${esc(l.format)}</div>
+            <div class="tag-row">${stTag}<span class="tag">${stars}</span>${l.loanDate?`<span class="tag">📅 대출 ${esc(l.loanDate)}${l.dueDate?' ~ '+esc(l.dueDate):''}</span>`:''}</div>
+            ${l.quote ? `<div class="book-sub" style="font-style:italic;margin-top:2px;">"${esc(l.quote)}"</div>` : ''}
+          </div>
         </div>
       </div>`;
     }).join('')}</div>`;
+    attachSwipeHandlers(cont);
   } else {
     cont.innerHTML = `<div class="cover-grid">${filtered.map(l => {
       const img = state.images[l.bookId || l.id]?.cover;
@@ -1290,30 +1361,42 @@ function renderOwnedTab() {
       </div>`;
     }).join('')}</div>`;
   } else {
-    cont.innerHTML = `<div class="book-list">${items.map(b => {
+    cont.innerHTML = `<div class="swipe-hint">← 수정·삭제 · 상태 전환 →</div><div class="book-list">${items.map(b => {
       const img = state.images[b.id]?.cover;
       const bgStyle = img ? `background-image:url('${img}')` : `background:${b.color || '#6b4226'}`;
-      return `<div class="book-item" style="flex-direction:column;">
-        <div style="display:flex;gap:10px;cursor:pointer;" onclick="openOwnedDetail('${b.id}')">
-          <div class="cover-thumb" style="${bgStyle}">${img?'':esc(b.title.slice(0,8))}</div>
-          <div class="book-meta">
-            <div class="book-name">${esc(b.title)}</div>
-            <div class="book-sub">${esc(b.author)}${b.publisher?' · '+esc(b.publisher):''}${b.pubDate?' ('+esc(b.pubDate.slice(0,7))+')':''} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
-            <div class="tag-row">
-              <span class="tag">${getStage(b)}단계</span>
-              ${b.loanDate ? `<span class="tag" style="background:var(--amber-soft);color:var(--amber);">📅 대출 ${esc(b.loanDate)}${b.dueDate?' · 반납 '+esc(b.dueDate):''}</span>` : ''}
-              ${state.images[b.id]?.cover ? '<span class="tag">표지사진</span>' : ''}
-              ${state.images[b.id]?.spine ? '<span class="tag">책등사진</span>' : ''}
+      const nextSt = b.status === 'unread' ? 'reading' : (b.status === 'reading' ? 'done' : 'unread');
+      const nextLbl = nextSt === 'reading' ? '읽는중' : (nextSt === 'done' ? '읽음' : '미독');
+      return `<div class="swipe-row" data-swipe-id="owned-${esc(b.id)}">
+        <div class="swipe-actions-left">
+          <button type="button" class="swipe-btn swipe-btn-status" onclick="swipeToggleOwned('${b.id}','${nextSt}')">↻<span>${nextLbl}</span></button>
+        </div>
+        <div class="swipe-actions-right">
+          <button type="button" class="swipe-btn swipe-btn-edit" onclick="swipeEditOwned('${b.id}')">✏️<span>수정</span></button>
+          <button type="button" class="swipe-btn swipe-btn-del" data-del-btn onclick="swipeDeleteOwned(this,'${b.id}')">🗑️<span>삭제</span></button>
+        </div>
+        <div class="book-item swipe-content" style="flex-direction:column;">
+          <div style="display:flex;gap:10px;cursor:pointer;" onclick="if(!rowWasDragged(this.closest('.swipe-content')))openOwnedDetail('${b.id}')">
+            <div class="cover-thumb" style="${bgStyle}">${img?'':esc(b.title.slice(0,8))}</div>
+            <div class="book-meta">
+              <div class="book-name">${esc(b.title)}</div>
+              <div class="book-sub">${esc(b.author)}${b.publisher?' · '+esc(b.publisher):''}${b.pubDate?' ('+esc(b.pubDate.slice(0,7))+')':''} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
+              <div class="tag-row">
+                <span class="tag">${getStage(b)}단계</span>
+                ${b.loanDate ? `<span class="tag" style="background:var(--amber-soft);color:var(--amber);">📅 대출 ${esc(b.loanDate)}${b.dueDate?' · 반납 '+esc(b.dueDate):''}</span>` : ''}
+                ${state.images[b.id]?.cover ? '<span class="tag">표지사진</span>' : ''}
+                ${state.images[b.id]?.spine ? '<span class="tag">책등사진</span>' : ''}
+              </div>
             </div>
           </div>
-        </div>
-        <div class="status-pills">
-          <button class="st-pill ${b.status==='unread'?'active-unread':''}" onclick="changeOwnedStatus('${b.id}','unread')">미독</button>
-          <button class="st-pill ${b.status==='reading'?'active-reading':''}" onclick="changeOwnedStatus('${b.id}','reading')">읽는중</button>
-          <button class="st-pill ${b.status==='done'?'active-done':''}" onclick="changeOwnedStatus('${b.id}','done')">읽음</button>
+          <div class="status-pills">
+            <button class="st-pill ${b.status==='unread'?'active-unread':''}" onclick="changeOwnedStatus('${b.id}','unread')">미독</button>
+            <button class="st-pill ${b.status==='reading'?'active-reading':''}" onclick="changeOwnedStatus('${b.id}','reading')">읽는중</button>
+            <button class="st-pill ${b.status==='done'?'active-done':''}" onclick="changeOwnedStatus('${b.id}','done')">읽음</button>
+          </div>
         </div>
       </div>`;
     }).join('')}</div>`;
+    attachSwipeHandlers(cont);
   }
 }
 
@@ -2895,6 +2978,167 @@ window.commitShelfScan = async function() {
   if (coverCount > 0) toast(`표지 ${coverCount}건·서점 정보를 자동으로 채웠어요!`);
   else if (metaCount > 0) toast('서점 정보는 채웠고, 표지는 상세 화면에서 [🔍 인터넷 표지 찾기]로 다시 찾아보세요.');
   else toast('자동 표지를 찾지 못했어요. 상세 화면에서 [🔍 인터넷 표지 찾기]를 눌러 보세요.');
+};
+
+/* ---------- Swipe Row Logic (v7) ---------- */
+let openSwipeRow = null;
+
+function resetDelBtn(row) {
+  if (!row) return;
+  const btn = row.querySelector('[data-del-btn]');
+  if (btn && btn.dataset.confirm === '1') {
+    btn.dataset.confirm = '';
+    btn.classList.remove('confirming');
+    btn.innerHTML = '🗑️<span>삭제</span>';
+  }
+}
+
+function closeSwipeRow(row) {
+  if (!row) return;
+  const content = row.querySelector('.swipe-content');
+  if (content) content.style.transform = 'translateX(0px)';
+  resetDelBtn(row);
+  if (openSwipeRow === row) openSwipeRow = null;
+}
+
+window.rowWasDragged = function(el) {
+  if (!el) return false;
+  if (el.dataset.dragged === '1') {
+    el.dataset.dragged = '';
+    return true;
+  }
+  const row = el.closest('.swipe-row');
+  if (row && openSwipeRow === row) {
+    closeSwipeRow(row);
+    return true;
+  }
+  return false;
+};
+
+function attachSwipeHandlers(container) {
+  container.querySelectorAll('.swipe-row').forEach(row => {
+    const content = row.querySelector('.swipe-content');
+    const leftAct = row.querySelector('.swipe-actions-left');
+    const rightAct = row.querySelector('.swipe-actions-right');
+    if (!content) return;
+
+    let startX = 0, startY = 0, baseX = 0, curX = 0;
+    let dragging = false, decided = false, horiz = false;
+
+    const getOffset = () => {
+      const m = (content.style.transform || '').match(/translateX\(([-\d.]+)px\)/);
+      return m ? parseFloat(m[1]) : 0;
+    };
+
+    const onStart = (x, y) => {
+      if (openSwipeRow && openSwipeRow !== row) closeSwipeRow(openSwipeRow);
+      startX = x; startY = y;
+      baseX = getOffset(); curX = baseX;
+      dragging = true; decided = false; horiz = false;
+      content.dataset.dragged = '';
+    };
+
+    const onMove = (x, y, ev) => {
+      if (!dragging) return;
+      const dx = x - startX;
+      const dy = y - startY;
+      if (!decided) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        decided = true;
+        horiz = Math.abs(dx) > Math.abs(dy);
+        if (!horiz) { dragging = false; return; }
+        content.classList.add('dragging');
+      }
+      if (horiz) {
+        if (ev && ev.cancelable) ev.preventDefault();
+        const maxLeft = rightAct ? rightAct.offsetWidth : 0;
+        const maxRight = leftAct ? leftAct.offsetWidth : 0;
+        curX = Math.max(-maxLeft - 18, Math.min(maxRight + 18, baseX + dx));
+        content.style.transform = `translateX(${curX}px)`;
+        if (Math.abs(dx) > 10) content.dataset.dragged = '1';
+      }
+    };
+
+    const onEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      content.classList.remove('dragging');
+      if (!horiz) return;
+      const maxLeft = rightAct ? rightAct.offsetWidth : 0;
+      const maxRight = leftAct ? leftAct.offsetWidth : 0;
+      if (curX < -maxLeft * 0.42 && maxLeft > 0) {
+        content.style.transform = `translateX(-${maxLeft}px)`;
+        openSwipeRow = row;
+      } else if (curX > maxRight * 0.42 && maxRight > 0) {
+        content.style.transform = `translateX(${maxRight}px)`;
+        openSwipeRow = row;
+      } else {
+        closeSwipeRow(row);
+      }
+    };
+
+    content.addEventListener('touchstart', e => {
+      if (e.target.closest('button')) return;
+      const t = e.touches[0]; onStart(t.clientX, t.clientY);
+    }, { passive: true });
+    content.addEventListener('touchmove', e => {
+      const t = e.touches[0]; onMove(t.clientX, t.clientY, e);
+    }, { passive: false });
+    content.addEventListener('touchend', onEnd);
+    content.addEventListener('touchcancel', onEnd);
+  });
+}
+
+window.swipeEditLog = function(id) {
+  closeSwipeRow(openSwipeRow);
+  openLogDetail(id);
+};
+window.swipeFinishLog = function(id) {
+  closeSwipeRow(openSwipeRow);
+  const l = state.logs.find(x => x.id === id);
+  if (!l) return;
+  l.finishedAt = todayStr();
+  saveLogs();
+  renderAll();
+  toast('오늘 완독으로 기록했어요!');
+};
+window.swipeDeleteLog = function(btn, id) {
+  if (btn.dataset.confirm !== '1') {
+    btn.dataset.confirm = '1';
+    btn.classList.add('confirming');
+    btn.innerHTML = '⚠️<span>진짜 삭제?</span>';
+    return;
+  }
+  const l = state.logs.find(x => x.id === id);
+  state.logs = state.logs.filter(x => x.id !== id);
+  openSwipeRow = null;
+  saveLogs();
+  renderAll();
+  toast(`「${l ? l.title : '독서록'}」 삭제했어요`);
+};
+window.swipeEditOwned = function(id) {
+  closeSwipeRow(openSwipeRow);
+  openOwnedDetail(id);
+};
+window.swipeToggleOwned = function(id, nextSt) {
+  closeSwipeRow(openSwipeRow);
+  changeOwnedStatus(id, nextSt);
+  const lbl = nextSt === 'reading' ? '읽는중' : (nextSt === 'done' ? '읽음(오늘 완독)' : '미독');
+  toast(`상태를 [${lbl}]으로 바꿨어요`);
+};
+window.swipeDeleteOwned = function(btn, id) {
+  if (btn.dataset.confirm !== '1') {
+    btn.dataset.confirm = '1';
+    btn.classList.add('confirming');
+    btn.innerHTML = '⚠️<span>진짜 삭제?</span>';
+    return;
+  }
+  const b = state.owned.find(x => x.id === id);
+  state.owned = state.owned.filter(x => x.id !== id);
+  openSwipeRow = null;
+  saveOwned();
+  renderAll();
+  toast(`「${b ? b.title : '도서'}」 삭제했어요`);
 };
 
 function renderAll() {
