@@ -877,7 +877,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v15</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v16</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -1763,7 +1763,7 @@ window.openOwnedDetail = function(bookId) {
       <h3 class="modal-title">📚 ${esc(b.title)}</h3>
       <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
     </div>
-    <div class="book-sub">${esc(b.author)}${b.publisher?' · '+esc(b.publisher):''}${b.pubDate?' · '+esc(b.pubDate):''} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
+    <div class="book-sub">${esc(b.author)}${b.translator?' · '+esc(b.translator)+' 옮김':''}${b.publisher?' · '+esc(b.publisher):''}${b.pubDate?' · '+esc(b.pubDate):''} · ${esc(b.genre)} · ${esc(b.format)} (${b.pages||220}p)</div>
     <div class="status-pills">
       <button class="st-pill ${b.status==='unread'?'active-unread':''}" onclick="changeOwnedStatus('${b.id}','unread');openOwnedDetail('${b.id}')">미독</button>
       <button class="st-pill ${b.status==='reading'?'active-reading':''}" onclick="changeOwnedStatus('${b.id}','reading');openOwnedDetail('${b.id}')">읽는중</button>
@@ -3003,7 +3003,8 @@ window.fetchOnlyBio = async function(kind, id) {
   if (!author && !translator) { toast('저자 또는 역자 이름을 먼저 입력해 주세요.'); return; }
   toast('저자·역자 소개를 찾는 중이에요…');
   const bio = await fetchAuthorTranslatorBio(author, translator, title);
-  if (!bio) { toast('위키·Gemini에서 소개를 찾지 못했어요. (Gemini 키 저장 여부 확인)'); return; }
+  const hasKey = !!(localStorage.getItem('lib_gemini_key_v1') || '').trim();
+  if (!bio) { toast(hasKey ? '위키·Gemini에서 소개를 찾지 못했어요. (일시 오류·429/404 가능)' : '위키에 소개가 없어요. 설정에 Gemini 키를 저장하면 자동 검색돼요.'); return; }
   if (bioEl) bioEl.value = bio;
   if (kind === 'log') {
     const l = state.logs.find(x => x.id === id);
