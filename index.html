@@ -861,7 +861,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v8</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v9</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -2758,11 +2758,24 @@ async function queryData4LibraryBooks(title, author, isbn, diag) {
         }
       } catch (e) {}
     }
+    // 저자·역자 분리 파싱 (예: "존 도 (지은이), 홍길동 (옮긴이)")
+    const rawAuthors = String(picked.authors || '').replace(/^지은이\s*:\s*/,'').trim();
+    const authorParts = rawAuthors.split(/\s*[,;/]\s*/).filter(Boolean);
+    const writers = [], translators = [];
+    for (const part of authorParts) {
+      if (/(옮긴이|역자|번역|옮김|\b역\b)/.test(part)) {
+        const cleanT = part.replace(/\s*\([^)]*\)/g, '').replace(/\s*(옮긴이|역자|번역|옮김|역)$/g, '').trim();
+        if (cleanT) translators.push(cleanT);
+      } else {
+        const cleanW = part.replace(/\s*\([^)]*\)/g, '').replace(/\s*(지은이|저자|글|지음|그림|엮은이|편저)$/g, '').trim();
+        if (cleanW) writers.push(cleanW);
+      }
+    }
     return {
       cover,
       title: String(picked.bookname || '').trim(),
-      author: String(picked.authors || '').replace(/^지은이\s*:\s*/,'').trim(),
-      translator: '',
+      author: writers.length ? writers.join(', ') : rawAuthors,
+      translator: translators.join(', '),
       publisher: String(picked.publisher || '').trim(),
       pubDate: String(picked.publication_year || '').trim(),
       isbn: isbn13,
@@ -2774,6 +2787,65 @@ async function queryData4LibraryBooks(title, author, isbn, diag) {
     if (diag) diag.push('정보나루:err');
   }
   return null;
+}
+
+/* ---------- Author / Translator Bio Auto-Lookup (v9) ---------- */
+async function fetchWikiSummary(name) {
+  const clean = String(name || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim();
+  if (!clean || clean === '미상' || clean.length < 2) return '';
+  try {
+    const r = await fetch(`https://ko.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(clean)}`);
+    if (!r.ok) return '';
+    const d = await r.json();
+    if (d.type === 'disambiguation' || !d.extract) return '';
+    const s = String(d.extract).replace(/\s+/g, ' ').trim();
+    return s.length > 200 ? s.slice(0, 197).replace(/\s+\S*$/, '') + '…' : s;
+  } catch (e) {
+    return '';
+  }
+}
+
+async function fetchAuthorTranslatorBio(author, translator, title) {
+  const parts = [];
+  const aName = String(author || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim();
+  const tName = String(translator || '').replace(/\s*\([^)]*\)/g, '').split(',')[0].trim();
+
+  // 1) 무료·무제한·CORS 지원 한국어 위키백과 요약 조회
+  const [aWiki, tWiki] = await Promise.all([
+    aName && aName !== '미상' ? fetchWikiSummary(aName) : Promise.resolve(''),
+    tName ? fetchWikiSummary(tName) : Promise.resolve('')
+  ]);
+  if (aWiki) parts.push(`[저자 ${aName}] ${aWiki}`);
+  if (tWiki) parts.push(`[역자 ${tName}] ${tWiki}`);
+  if (parts.length && (!tName || tWiki)) return parts.join('\n\n');
+
+  // 2) 위키에 없거나 미완성일 때 Gemini(웹검색 그라운딩) 폴백
+  const gKey = (localStorage.getItem('lib_gemini_key_v1') || '').trim();
+  if (!gKey) return parts.join('\n\n');
+  const prompt = [
+    `한국어 도서 「${title || ''}」의 저자·역자 소개를 간결하게 작성해 주세요.`,
+    aName && aName !== '미상' ? `저자: ${aName}` : '',
+    tName ? `역자: ${tName}` : '',
+    '웹 검색으로 확인된 사실만 적고, 확실하지 않은 내용은 지어내지 마세요.',
+    '형식: 각 인물을 한두 문장으로 정리해 "[저자 이름] ...\n[역자 이름] ..." 형식으로 출력 (역자가 없으면 저자만).'
+  ].filter(Boolean).join('\n');
+  const payload = {
+    contents: [{ parts: [{ text: prompt }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: { temperature: 0, maxOutputTokens: 400 }
+  };
+  for (const model of ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite']) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(gKey)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const txt = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+      if (txt) return txt;
+    } catch (e) {}
+  }
+  return parts.join('\n\n');
 }
 
 async function queryKakaoBooks(title, author, isbn, diag) {
@@ -2839,6 +2911,7 @@ async function fetchBookInfoByQuery(title, author, isbn, diag) {
   // 0. 국립중앙도서관 도서관 정보나루 API (영구 무료 · CORS 지원)
   const d4l = await queryData4LibraryBooks(shortTitle || rawTitle, authorName, fallbackMeta?.isbn || isbn, diag);
   if (d4l && (d4l.cover || d4l.publisher || d4l.description)) {
+    const bio = await fetchAuthorTranslatorBio(d4l.author || authorName, d4l.translator || '', d4l.title || shortTitle || rawTitle);
     return {
       cover: d4l.cover || fallbackMeta?.cover || '',
       author: d4l.author || '',
@@ -2848,13 +2921,14 @@ async function fetchBookInfoByQuery(title, author, isbn, diag) {
       isbn: d4l.isbn || fallbackMeta?.isbn || '',
       pages: d4l.pages || fallbackMeta?.pages || 0,
       description: d4l.description || fallbackMeta?.description || '',
-      authorBio: ''
+      authorBio: bio || ''
     };
   }
 
   // 1. 카카오 도서 검색 API (선택)
   const kakao = await queryKakaoBooks(shortTitle || rawTitle, authorName, fallbackMeta?.isbn || isbn, diag);
   if (kakao && (kakao.cover || kakao.publisher || kakao.description)) {
+    const bio = await fetchAuthorTranslatorBio(kakao.author || authorName, kakao.translator || '', kakao.title || shortTitle || rawTitle);
     return {
       cover: kakao.cover || fallbackMeta?.cover || '',
       author: kakao.author || '',
@@ -2864,7 +2938,7 @@ async function fetchBookInfoByQuery(title, author, isbn, diag) {
       isbn: kakao.isbn || fallbackMeta?.isbn || '',
       pages: kakao.pages || fallbackMeta?.pages || 0,
       description: kakao.description || fallbackMeta?.description || '',
-      authorBio: kakao.authorBio || ''
+      authorBio: kakao.authorBio || bio || ''
     };
   }
 
