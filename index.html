@@ -815,7 +815,45 @@
     font-size: 11px;
     color: var(--ink-3);
     text-align: right;
-    margin: -4px 2px 6px;
+    margin: 0;
+  }
+
+  /* ---------- Multi-Select Toolbar (v8) ---------- */
+  .select-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .select-bar-left, .select-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .sel-chk {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    accent-color: #2b6cb0;
+    cursor: pointer;
+    margin: 0 2px 0 0;
+    align-self: center;
+  }
+  .swipe-row.selected .swipe-content {
+    outline: 2px solid #2b6cb0;
+    outline-offset: -2px;
+  }
+  .btn.danger-confirm {
+    background: #9b2c2c !important;
+    color: #fff !important;
+    border-color: #9b2c2c !important;
   }
 </style>
 </head>
@@ -823,7 +861,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v7</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v8</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -1254,21 +1292,42 @@ function renderLogTab() {
   if (state.logView === 'shelf') {
     cont.innerHTML = renderShelfHtml(filtered, 'log');
   } else if (state.logView === 'list') {
-    cont.innerHTML = `<div class="swipe-hint">← 수정·삭제 · 상태/완독 →</div><div class="book-list">${filtered.map(l => {
+    const sm = selState.log;
+    const visIds = filtered.map(l => l.id);
+    const pickedIds = visIds.filter(id => sm.ids.has(id));
+    const allPicked = visIds.length > 0 && pickedIds.length === visIds.length;
+    const barHtml = sm.active
+      ? `<div class="select-bar">
+          <div class="select-bar-left">
+            <button type="button" class="btn sm" onclick="toggleSelectMode('log')">취소</button>
+            <button type="button" class="btn sm" onclick="toggleSelectAll('log')">${allPicked ? '선택 해제' : `전체 선택 (${visIds.length})`}</button>
+          </div>
+          <div class="select-bar-right">
+            <button type="button" class="btn sm" ${pickedIds.length !== 1 ? 'disabled style="opacity:.45;"' : ''} onclick="bulkEditSelected('log')">수정</button>
+            <button type="button" class="btn sm ${sm.confirmAll ? 'danger-confirm' : ''}" ${!pickedIds.length ? 'disabled style="opacity:.45;"' : 'style="background:#c53030;color:#fff;border-color:#c53030;"'} onclick="bulkDeleteSelected('log', ${allPicked})">${sm.confirmAll ? `진짜 삭제? (${pickedIds.length}권)` : `삭제 (${pickedIds.length})`}</button>
+          </div>
+        </div>`
+      : `<div class="select-bar" style="background:transparent;border:none;padding:0 2px;">
+          <div class="select-bar-left"><button type="button" class="btn sm" onclick="toggleSelectMode('log')">☑️ 선택</button></div>
+          <div class="swipe-hint">← 수정·삭제 · 상태/완독 →</div>
+        </div>`;
+    cont.innerHTML = barHtml + `<div class="book-list">${filtered.map(l => {
       const img = state.images[l.bookId || l.id]?.cover;
       const bgStyle = img ? `background-image:url('${img}')` : `background:${l.color || '#6b4226'}`;
       const stTag = l.finishedAt ? `<span class="tag done">완독 ${l.finishedAt}</span>` : `<span class="tag reading">읽는중</span>`;
       const stars = l.rating ? '★'.repeat(l.rating) : '별점 미입력';
+      const checked = sm.ids.has(l.id);
       const rightAction = l.finishedAt
         ? `<button type="button" class="swipe-btn swipe-btn-edit" onclick="swipeEditLog('${l.id}')">✏️<span>수정</span></button>`
         : `<button type="button" class="swipe-btn swipe-btn-done" onclick="swipeFinishLog('${l.id}')">✓<span>오늘 완독</span></button>`;
-      return `<div class="swipe-row" data-swipe-id="log-${esc(l.id)}">
+      return `<div class="swipe-row ${sm.active && checked ? 'selected' : ''}" data-swipe-id="log-${esc(l.id)}">
         <div class="swipe-actions-left">${rightAction}</div>
         <div class="swipe-actions-right">
           <button type="button" class="swipe-btn swipe-btn-edit" onclick="swipeEditLog('${l.id}')">✏️<span>수정</span></button>
-          <button type="button" class="swipe-btn swipe-btn-del" data-del-btn onclick="swipeDeleteLog(this,'${l.id}')">🗑️<span>삭제</span></button>
+          <button type="button" class="swipe-btn swipe-btn-del" onclick="swipeDeleteLog('${l.id}')">🗑️<span>삭제</span></button>
         </div>
-        <div class="book-item swipe-content" onclick="if(!rowWasDragged(this))openLogDetail('${l.id}')">
+        <div class="book-item swipe-content" onclick="${sm.active ? `toggleSelectItem('log','${l.id}')` : `if(!rowWasDragged(this))openLogDetail('${l.id}')`}">
+          ${sm.active ? `<input type="checkbox" class="sel-chk" ${checked?'checked':''} onclick="event.stopPropagation();toggleSelectItem('log','${l.id}')">` : ''}
           <div class="cover-thumb" style="${bgStyle}">${img?'':esc(l.title.slice(0,8))}</div>
           <div class="book-meta">
             <div class="book-name">${esc(l.title)}</div>
@@ -1279,7 +1338,7 @@ function renderLogTab() {
         </div>
       </div>`;
     }).join('')}</div>`;
-    attachSwipeHandlers(cont);
+    if (!sm.active) attachSwipeHandlers(cont);
   } else {
     cont.innerHTML = `<div class="cover-grid">${filtered.map(l => {
       const img = state.images[l.bookId || l.id]?.cover;
@@ -1361,21 +1420,43 @@ function renderOwnedTab() {
       </div>`;
     }).join('')}</div>`;
   } else {
-    cont.innerHTML = `<div class="swipe-hint">← 수정·삭제 · 상태 전환 →</div><div class="book-list">${items.map(b => {
+    const sm = selState.owned;
+    const visIds = items.map(b => b.id);
+    const pickedIds = visIds.filter(id => sm.ids.has(id));
+    const allPicked = visIds.length > 0 && pickedIds.length === visIds.length;
+    const barHtml = sm.active
+      ? `<div class="select-bar">
+          <div class="select-bar-left">
+            <button type="button" class="btn sm" onclick="toggleSelectMode('owned')">취소</button>
+            <button type="button" class="btn sm" onclick="toggleSelectAll('owned')">${allPicked ? '선택 해제' : `전체 선택 (${visIds.length})`}</button>
+          </div>
+          <div class="select-bar-right">
+            <button type="button" class="btn sm" ${!pickedIds.length ? 'disabled style="opacity:.45;"' : ''} onclick="bulkMarkOwnedDone()">읽음</button>
+            <button type="button" class="btn sm" ${pickedIds.length !== 1 ? 'disabled style="opacity:.45;"' : ''} onclick="bulkEditSelected('owned')">수정</button>
+            <button type="button" class="btn sm ${sm.confirmAll ? 'danger-confirm' : ''}" ${!pickedIds.length ? 'disabled style="opacity:.45;"' : 'style="background:#c53030;color:#fff;border-color:#c53030;"'} onclick="bulkDeleteSelected('owned', ${allPicked})">${sm.confirmAll ? `진짜 삭제? (${pickedIds.length}권)` : `삭제 (${pickedIds.length})`}</button>
+          </div>
+        </div>`
+      : `<div class="select-bar" style="background:transparent;border:none;padding:0 2px;">
+          <div class="select-bar-left"><button type="button" class="btn sm" onclick="toggleSelectMode('owned')">☑️ 선택</button></div>
+          <div class="swipe-hint">← 수정·삭제 · 상태 전환 →</div>
+        </div>`;
+    cont.innerHTML = barHtml + `<div class="book-list">${items.map(b => {
       const img = state.images[b.id]?.cover;
       const bgStyle = img ? `background-image:url('${img}')` : `background:${b.color || '#6b4226'}`;
       const nextSt = b.status === 'unread' ? 'reading' : (b.status === 'reading' ? 'done' : 'unread');
       const nextLbl = nextSt === 'reading' ? '읽는중' : (nextSt === 'done' ? '읽음' : '미독');
-      return `<div class="swipe-row" data-swipe-id="owned-${esc(b.id)}">
+      const checked = sm.ids.has(b.id);
+      return `<div class="swipe-row ${sm.active && checked ? 'selected' : ''}" data-swipe-id="owned-${esc(b.id)}">
         <div class="swipe-actions-left">
           <button type="button" class="swipe-btn swipe-btn-status" onclick="swipeToggleOwned('${b.id}','${nextSt}')">↻<span>${nextLbl}</span></button>
         </div>
         <div class="swipe-actions-right">
           <button type="button" class="swipe-btn swipe-btn-edit" onclick="swipeEditOwned('${b.id}')">✏️<span>수정</span></button>
-          <button type="button" class="swipe-btn swipe-btn-del" data-del-btn onclick="swipeDeleteOwned(this,'${b.id}')">🗑️<span>삭제</span></button>
+          <button type="button" class="swipe-btn swipe-btn-del" onclick="swipeDeleteOwned('${b.id}')">🗑️<span>삭제</span></button>
         </div>
-        <div class="book-item swipe-content" style="flex-direction:column;">
-          <div style="display:flex;gap:10px;cursor:pointer;" onclick="if(!rowWasDragged(this.closest('.swipe-content')))openOwnedDetail('${b.id}')">
+        <div class="book-item swipe-content" style="flex-direction:column;" onclick="${sm.active ? `toggleSelectItem('owned','${b.id}')` : ''}">
+          <div style="display:flex;gap:10px;cursor:pointer;" onclick="${sm.active ? '' : `if(!rowWasDragged(this.closest('.swipe-content')))openOwnedDetail('${b.id}')`}">
+            ${sm.active ? `<input type="checkbox" class="sel-chk" ${checked?'checked':''} onclick="event.stopPropagation();toggleSelectItem('owned','${b.id}')">` : ''}
             <div class="cover-thumb" style="${bgStyle}">${img?'':esc(b.title.slice(0,8))}</div>
             <div class="book-meta">
               <div class="book-name">${esc(b.title)}</div>
@@ -1388,15 +1469,15 @@ function renderOwnedTab() {
               </div>
             </div>
           </div>
-          <div class="status-pills">
+          ${sm.active ? '' : `<div class="status-pills">
             <button class="st-pill ${b.status==='unread'?'active-unread':''}" onclick="changeOwnedStatus('${b.id}','unread')">미독</button>
             <button class="st-pill ${b.status==='reading'?'active-reading':''}" onclick="changeOwnedStatus('${b.id}','reading')">읽는중</button>
             <button class="st-pill ${b.status==='done'?'active-done':''}" onclick="changeOwnedStatus('${b.id}','done')">읽음</button>
-          </div>
+          </div>`}
         </div>
       </div>`;
     }).join('')}</div>`;
-    attachSwipeHandlers(cont);
+    if (!sm.active) attachSwipeHandlers(cont);
   }
 }
 
@@ -2350,13 +2431,13 @@ window.handleShelfPhotoPick = function(input) {
   reader.onload = e => {
     const img = new Image();
     img.onload = () => {
-      const maxW = 1600;
+      const maxW = 2048;
       const scale = Math.min(1, maxW / Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      scanState.dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      scanState.dataUrl = canvas.toDataURL('image/jpeg', 0.92);
       scanState.error = '';
       scanState.items = [];
       openShelfScanModal();
@@ -2385,26 +2466,34 @@ window.runShelfScan = async function() {
   openShelfScanModal();
   try {
     const base64 = scanState.dataUrl.split(',')[1];
-    const prompt = '이 책장 사진에 꽂힌 책들의 책등을 왼쪽에서 오른쪽(또는 위에서 아래) 순서로 모두 읽어 JSON 배열로만 답해 주세요. 다른 설명 없이 순수 JSON만 출력하세요. bbox는 이미지 내 해당 책등의 [ymin, xmin, ymax, xmax] 좌표(0~1000 정수)입니다. 형식: [{"title":"책 제목","author":"저자(모르면 미상)","publisher":"출판사(모르면 빈 문자열)","genre":"장르(예: 소설, 에세이, 인문, 신앙, 역사, 과학, 자녀교육, 일반)","pages":240,"bbox":[100,200,800,260]}]';
+    const prompt = [
+      '당신은 한국 도서 책등 OCR 전문가입니다. 사진에 꽂힌 책들을 왼쪽에서 오른쪽(또는 위에서 아래) 순서로 모두 읽어 순수 JSON 배열로만 출력하세요.',
+      '한국어 책등 판독 규칙:',
+      '1) 한국어 세로쓰기(위→아래), 90도 회전 글씨, 얇은 명조·장식체 한글(예: ㅔ/ㅐ, ㅓ/ㅗ, ㄱ/ㅋ, ㄴ/ㄷ, ㄹ/ㅌ)을 문맥과 실제 한국 출판 도서명 기준으로 신중하게 판독하세요.',
+      '2) 출판사 로고·상단 시리즈명·권수·추천 문구와 실제 책 제목을 구분하고, 메인 제목만 정확히 적으세요.',
+      '3) 글자가 흐려 확실히 못 읽는 책은 억지로 지어내지 말고 제외하거나 보이는 글자만 적으세요.',
+      '4) bbox는 이미지 내 해당 책등의 [ymin, xmin, ymax, xmax] 좌표(0~1000 정수)입니다.',
+      '형식: [{"title":"책 제목","author":"저자(모르면 미상)","publisher":"출판사(모르면 빈 문자열)","genre":"장르(소설/에세이/인문/신앙/역사/과학/자녀교육/일반)","pages":240,"bbox":[100,200,800,260]}]'
+    ].join('\n');
     const payload = {
-      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }]
+      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }],
+      generationConfig: { temperature: 0 }
     };
-    let resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-    });
-    let data = await resp.json();
-    if (!resp.ok && (resp.status === 404 || /no longer available|not found/i.test(data.error?.message || ''))) {
-      resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+    let resp = null, data = null;
+    for (const model of ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite']) {
+      resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
       });
       data = await resp.json();
+      if (resp.ok) break;
+      if (![404, 429, 503].includes(resp.status) && !/no longer available|not found|quota/i.test(data.error?.message || '')) break;
     }
-    if (!resp.ok) throw new Error(data.error?.message || '인식 요청에 실패했어요.');
+    if (!resp || !resp.ok) throw new Error(data?.error?.message || '인식 요청에 실패했어요.');
     const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
     const match = text.match(/\[[\s\S]*\]/);
     if (!match) throw new Error('책 목록 형식을 읽지 못했어요. 사진을 더 밝고 선명하게 찍어 보세요.');
     const arr = JSON.parse(match[0]);
-    scanState.items = arr.filter(x => x && x.title).map(x => ({
+    const parsed = arr.filter(x => x && x.title).map(x => ({
       checked: true,
       title: String(x.title).trim(),
       author: String(x.author || '미상').trim(),
@@ -2413,6 +2502,27 @@ window.runShelfScan = async function() {
       pages: Number(x.pages) || 240,
       bbox: Array.isArray(x.bbox) && x.bbox.length === 4 ? x.bbox.map(Number) : null
     }));
+    // 도서관 정보나루 API 키가 저장돼 있으면 실제 도서 DB로 오타 자동 교정 (최대 10권)
+    const d4lKey = (localStorage.getItem('lib_d4l_key_v1') || '').trim();
+    if (d4lKey && parsed.length) {
+      let fixed = 0;
+      for (let i = 0; i < Math.min(parsed.length, 10); i++) {
+        const it = parsed[i];
+        try {
+          const r = await fetch(`https://data4library.kr/api/srchBooks?authKey=${encodeURIComponent(d4lKey)}&title=${encodeURIComponent(it.title)}&pageNo=1&pageSize=1&format=json`);
+          const j = await r.json();
+          const doc = j?.response?.docs?.[0]?.doc;
+          if (doc?.bookname) {
+            const cleaned = doc.bookname.split(/\s+-\s+/)[0].trim();
+            if (cleaned && cleaned !== it.title) { it.title = cleaned; fixed++; }
+            if ((!it.author || it.author === '미상') && doc.authors) it.author = doc.authors.replace(/\s*\(.*?\)/g, '').split(',')[0].trim();
+            if (!it.publisher && doc.publisher) it.publisher = doc.publisher.trim();
+          }
+        } catch (e) {}
+      }
+      if (fixed > 0) toast(`도서관 정보나루 DB로 ${fixed}권 제목을 자동 교정했어요!`);
+    }
+    scanState.items = parsed;
     if (!scanState.items.length) scanState.error = '인식된 책이 없어요. 책등 글씨가 보이도록 가까이 찍어 보세요.';
   } catch (err) {
     scanState.error = err.message || '인식 중 오류가 났어요.';
@@ -3102,13 +3212,104 @@ window.swipeFinishLog = function(id) {
   renderAll();
   toast('오늘 완독으로 기록했어요!');
 };
-window.swipeDeleteLog = function(btn, id) {
-  if (btn.dataset.confirm !== '1') {
-    btn.dataset.confirm = '1';
-    btn.classList.add('confirming');
-    btn.innerHTML = '⚠️<span>진짜 삭제?</span>';
+/* ---------- Multi-Select State & Actions (v8) ---------- */
+const selState = {
+  log: { active: false, ids: new Set(), confirmAll: false },
+  owned: { active: false, ids: new Set(), confirmAll: false }
+};
+
+function getVisibleIds(kind) {
+  if (kind === 'log') {
+    const q = norm(state.logQuery);
+    return state.logs.filter(l => {
+      if (state.logYear && l.finishedAt && !l.finishedAt.startsWith(state.logYear)) return false;
+      if (state.logGenre !== 'all' && l.genre !== state.logGenre) return false;
+      if (state.logFormat !== 'all' && l.format !== state.logFormat) return false;
+      if (q && !norm(l.title + l.author + l.genre + l.review + l.quote).includes(q)) return false;
+      return true;
+    }).map(l => l.id);
+  }
+  const q = norm(state.ownedQuery);
+  return state.owned.filter(b => b.shelf === state.ownedShelf).filter(b => {
+    if (state.ownedStatus !== 'all' && b.status !== state.ownedStatus) return false;
+    if (state.ownedGenre !== 'all' && b.genre !== state.ownedGenre) return false;
+    if (state.ownedFormat !== 'all' && b.format !== state.ownedFormat) return false;
+    if (q && !norm(b.title + b.author + b.genre).includes(q)) return false;
+    return true;
+  }).map(b => b.id);
+}
+
+window.toggleSelectMode = function(kind) {
+  const sm = selState[kind];
+  sm.active = !sm.active;
+  sm.ids.clear();
+  sm.confirmAll = false;
+  if (kind === 'log') renderLogTab(); else renderOwnedTab();
+};
+
+window.toggleSelectItem = function(kind, id) {
+  const sm = selState[kind];
+  if (sm.ids.has(id)) sm.ids.delete(id); else sm.ids.add(id);
+  sm.confirmAll = false;
+  if (kind === 'log') renderLogTab(); else renderOwnedTab();
+};
+
+window.toggleSelectAll = function(kind) {
+  const sm = selState[kind];
+  const vis = getVisibleIds(kind);
+  const allPicked = vis.length > 0 && vis.every(id => sm.ids.has(id));
+  sm.ids.clear();
+  if (!allPicked) vis.forEach(id => sm.ids.add(id));
+  sm.confirmAll = false;
+  if (kind === 'log') renderLogTab(); else renderOwnedTab();
+};
+
+window.bulkEditSelected = function(kind) {
+  const sm = selState[kind];
+  const vis = getVisibleIds(kind).filter(id => sm.ids.has(id));
+  if (vis.length !== 1) return;
+  const targetId = vis[0];
+  sm.active = false; sm.ids.clear(); sm.confirmAll = false;
+  if (kind === 'log') { renderLogTab(); openLogDetail(targetId); }
+  else { renderOwnedTab(); openOwnedDetail(targetId); }
+};
+
+window.bulkMarkOwnedDone = function() {
+  const sm = selState.owned;
+  const vis = getVisibleIds('owned').filter(id => sm.ids.has(id));
+  if (!vis.length) return;
+  vis.forEach(id => {
+    const b = state.owned.find(x => x.id === id);
+    if (b) syncStatusToLog(b, 'done');
+  });
+  sm.active = false; sm.ids.clear(); sm.confirmAll = false;
+  renderAll();
+  toast(`${vis.length}권을 [읽음]으로 바꿨어요`);
+};
+
+window.bulkDeleteSelected = function(kind, isAll) {
+  const sm = selState[kind];
+  const vis = getVisibleIds(kind).filter(id => sm.ids.has(id));
+  if (!vis.length) return;
+  if (isAll && !sm.confirmAll) {
+    sm.confirmAll = true;
+    if (kind === 'log') renderLogTab(); else renderOwnedTab();
     return;
   }
+  const delSet = new Set(vis);
+  if (kind === 'log') {
+    state.logs = state.logs.filter(x => !delSet.has(x.id));
+    saveLogs();
+  } else {
+    state.owned = state.owned.filter(x => !delSet.has(x.id));
+    saveOwned();
+  }
+  sm.active = false; sm.ids.clear(); sm.confirmAll = false;
+  renderAll();
+  toast(`${vis.length}권 삭제했어요`);
+};
+
+window.swipeDeleteLog = function(id) {
   const l = state.logs.find(x => x.id === id);
   state.logs = state.logs.filter(x => x.id !== id);
   openSwipeRow = null;
@@ -3126,13 +3327,7 @@ window.swipeToggleOwned = function(id, nextSt) {
   const lbl = nextSt === 'reading' ? '읽는중' : (nextSt === 'done' ? '읽음(오늘 완독)' : '미독');
   toast(`상태를 [${lbl}]으로 바꿨어요`);
 };
-window.swipeDeleteOwned = function(btn, id) {
-  if (btn.dataset.confirm !== '1') {
-    btn.dataset.confirm = '1';
-    btn.classList.add('confirming');
-    btn.innerHTML = '⚠️<span>진짜 삭제?</span>';
-    return;
-  }
+window.swipeDeleteOwned = function(id) {
   const b = state.owned.find(x => x.id === id);
   state.owned = state.owned.filter(x => x.id !== id);
   openSwipeRow = null;
