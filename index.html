@@ -713,12 +713,22 @@
     flex-direction: column;
     gap: 6px;
     align-items: center;
+    height: 100%;
+    min-height: 0;
+  }
+  .photo-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    width: 100%;
+    margin-top: auto;
   }
   .photo-preview {
-    width: 64px;
-    height: 84px;
+    width: 96px;
+    height: 132px;
     border-radius: 6px;
-    object-fit: cover;
+    object-fit: contain;
     background: var(--surface-3);
     display: flex;
     align-items: center;
@@ -726,6 +736,12 @@
     font-size: 11px;
     color: var(--ink-2);
     overflow: hidden;
+  }
+  .photo-preview.spine-preview {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 210px;
+    max-height: 360px;
   }
   .quote-box {
     font-family: "Hahmlet", "Pretendard", serif;
@@ -1365,7 +1381,7 @@ function renderShelfHtml(items, mode) {
           const { width, height } = spineDims(item);
           const key = item.bookId || item.id;
           const spineImg = state.images[key]?.spine;
-          const bgStyle = spineImg ? `background-image:url('${spineImg}')` : `background:${item.color || '#6b4226'}`;
+          const bgStyle = spineImg ? `background-color:${item.color || '#6b4226'};background-image:url('${spineImg}');background-size:contain;background-repeat:no-repeat;background-position:center;` : `background:${item.color || '#6b4226'}`;
           const st = mode === 'log' ? (item.finishedAt ? 'done' : 'reading') : item.status;
           const bandCls = st === 'done' ? 'band-done' : (st === 'reading' ? 'band-reading' : 'band-unread');
           const clickFn = mode === 'log' ? `openLogDetail('${item.id}')` : `openOwnedDetail('${item.id}')`;
@@ -1623,15 +1639,19 @@ window.openLogDetail = function(logId) {
     <div class="book-sub">${esc(l.author)}${l.publisher?' · '+esc(l.publisher):''}${l.pubDate?' · '+esc(l.pubDate):''} · ${esc(l.genre)} · ${esc(l.format)}</div>
     <div class="photo-grid">
       <div class="photo-box">
-        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '기본 표지'}</div>
-        <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','cover',this,'log:${l.id}')"></label>
-        <button type="button" class="btn sm" onclick="autoFetchCover('${imgKey}','${esc(l.title)}','${esc(l.author)}','log:${l.id}')">🔍 인터넷 표지 찾기</button>
-        <button type="button" class="btn sm ${imgs.cover ? 'danger' : ''}" ${imgs.cover ? `onclick="resetImg('${imgKey}','cover','log:${l.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:contain;">` : '기본 표지'}</div>
+        <div class="photo-actions">
+          <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','cover',this,'log:${l.id}')"></label>
+          <button type="button" class="btn sm" onclick="autoFetchCover('${imgKey}','${esc(l.title)}','${esc(l.author)}','log:${l.id}')">🔍 인터넷 표지 찾기</button>
+          <button type="button" class="btn sm ${imgs.cover ? 'danger' : ''}" ${imgs.cover ? `onclick="resetImg('${imgKey}','cover','log:${l.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+        </div>
       </div>
       <div class="photo-box">
-        <div class="photo-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:cover;">` : '기본 책등'}</div>
-        <label class="btn sm" style="cursor:pointer;position:relative;">📷 책등 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','spine',this,'log:${l.id}')"></label>
-        <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${imgKey}','spine','log:${l.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+        <div class="photo-preview spine-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:contain;">` : '기본 책등'}</div>
+        <div class="photo-actions">
+          <label class="btn sm" style="cursor:pointer;position:relative;">📷 책등 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','spine',this,'log:${l.id}')"></label>
+          <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${imgKey}','spine','log:${l.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+        </div>
       </div>
     </div>
     <div>
@@ -1751,15 +1771,19 @@ window.openOwnedDetail = function(bookId) {
     </div>
     <div class="photo-grid">
       <div class="photo-box">
-        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:cover;">` : '기본 표지'}</div>
-        <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','cover',this,'owned:${b.id}')"></label>
-        <button type="button" class="btn sm" onclick="autoFetchCover('${b.id}','${esc(b.title)}','${esc(b.author)}','owned:${b.id}')">🔍 인터넷 표지 찾기</button>
-        <button type="button" class="btn sm ${imgs.cover ? 'danger' : ''}" ${imgs.cover ? `onclick="resetImg('${b.id}','cover','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:contain;">` : '기본 표지'}</div>
+        <div class="photo-actions">
+          <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','cover',this,'owned:${b.id}')"></label>
+          <button type="button" class="btn sm" onclick="autoFetchCover('${b.id}','${esc(b.title)}','${esc(b.author)}','owned:${b.id}')">🔍 인터넷 표지 찾기</button>
+          <button type="button" class="btn sm ${imgs.cover ? 'danger' : ''}" ${imgs.cover ? `onclick="resetImg('${b.id}','cover','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+        </div>
       </div>
       <div class="photo-box">
-        <div class="photo-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:cover;">` : '기본 책등'}</div>
-        <label class="btn sm" style="cursor:pointer;position:relative;">📷 책등 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','spine',this,'owned:${b.id}')"></label>
-        <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${b.id}','spine','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+        <div class="photo-preview spine-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:contain;">` : '기본 책등'}</div>
+        <div class="photo-actions">
+          <label class="btn sm" style="cursor:pointer;position:relative;">📷 책등 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','spine',this,'owned:${b.id}')"></label>
+          <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${b.id}','spine','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
+        </div>
       </div>
     </div>
     <div class="filter-row">
@@ -3206,7 +3230,7 @@ function cropSpineFromDataUrl(srcDataUrl, bbox) {
       const ctx = c.getContext('2d');
       if (sw > sh * 1.2) {
         // Horizontal spine in photo -> rotate 90deg to vertical spine
-        const scale = Math.min(1, 220 / sw);
+        const scale = Math.min(1, 320 / sw);
         c.width = Math.round(sh * scale);
         c.height = Math.round(sw * scale);
         ctx.translate(c.width / 2, c.height / 2);
