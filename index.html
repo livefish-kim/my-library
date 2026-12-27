@@ -877,7 +877,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v17</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v18</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -1124,6 +1124,24 @@ function loadState() {
     state.logs = JSON.parse(localStorage.getItem('lib_logs_v1') || '[]');
     state.excludedIds = JSON.parse(localStorage.getItem('lib_excluded_v1') || '[]');
     state.images = JSON.parse(localStorage.getItem('lib_images_v1') || '{}');
+    // 기존 저장된 책의 "지은이: ... ;옮긴이: ..." 형태 자동 보정 (v18)
+    let healedOwned = false, healedLogs = false;
+    state.owned.forEach(b => {
+      if (isDirtyAuthor(b.author)) {
+        const sp = splitAuthorTranslator(b.author);
+        if (sp.author && sp.author !== b.author) { b.author = sp.author; healedOwned = true; }
+        if (!b.translator && sp.translator) { b.translator = sp.translator; healedOwned = true; }
+      }
+    });
+    state.logs.forEach(l => {
+      if (isDirtyAuthor(l.author)) {
+        const sp = splitAuthorTranslator(l.author);
+        if (sp.author && sp.author !== l.author) { l.author = sp.author; healedLogs = true; }
+        if (!l.translator && sp.translator) { l.translator = sp.translator; healedLogs = true; }
+      }
+    });
+    if (healedOwned) saveOwned();
+    if (healedLogs) saveLogs();
   } catch (e) {
     state.owned = [...DEFAULT_OWNED];
     state.logs = [...DEFAULT_LOGS];
@@ -2810,13 +2828,48 @@ async function queryOpenLibraryCover(title, author) {
   return null;
 }
 
+function isDirtyAuthor(s) {
+  return /(^\s*(지은이|저자|원저|글|저|엮은이|편저|옮긴이|역자|번역|옮김)\s*[:：]|;\s*|옮긴이|역자|번역|\[지음\]|\[옮김\]|;\s*(옮|역|번|지)?\s*$)/.test(String(s || ''));
+}
+
+function splitAuthorTranslator(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return { author: '', translator: '' };
+  // 구분자가 없는 "지은이: A 옮긴이: B" 같은 경우도 분리 가능하도록 ; 삽입
+  const normalized = s
+    .replace(/\s+(?=(옮긴이|역자|번역|원저|엮은이|편저)\s*[:：])/g, ' ; ')
+    .replace(/\s*[\[(]\s*(지은이|저자|글|지음|그림|엮은이|편저|옮긴이|역자|번역|옮김|역)\s*[\])]\s*/g, ' ($1) ');
+  const parts = normalized.split(/\s*[,;/]\s*/).map(p => p.trim()).filter(Boolean);
+  const writers = [], translators = [];
+  const transRe = /(^\s*(옮긴이|역자|번역|옮김|역)\s*[:：]?|\(\s*(옮긴이|역자|번역|옮김|역)\s*\)|(옮긴이|역자|번역|옮김|역)\s*$)/;
+  const truncMarkerRe = /^(옮|역|번|지|편|글|저|옮긴|옮김|역자|번역|지은|지음|저자)$/;
+  for (const part of parts) {
+    if (truncMarkerRe.test(part)) continue;
+    if (transRe.test(part)) {
+      const cleanT = part
+        .replace(/^\s*(옮긴이|역자|번역|옮김|역)\s*[:：]?\s*/g, '')
+        .replace(/\s*\([^)]*\)/g, '')
+        .replace(/\s*(옮긴이|역자|번역|옮김|역)\s*$/g, '')
+        .trim();
+      if (cleanT && !truncMarkerRe.test(cleanT)) translators.push(cleanT);
+    } else {
+      const cleanW = part
+        .replace(/^\s*(지은이|저자|원저|글|저|엮은이|편저)\s*[:：]?\s*/g, '')
+        .replace(/\s*\([^)]*\)/g, '')
+        .replace(/\s*(지은이|저자|원저|글|지음|그림|엮은이|편저)\s*$/g, '')
+        .trim();
+      if (cleanW && !truncMarkerRe.test(cleanW)) writers.push(cleanW);
+    }
+  }
+  return {
+    author: writers.join(', '),
+    translator: translators.join(', ')
+  };
+}
+
 function cleanAuthorQuery(s) {
-  return String(s || '')
-    .replace(/^\s*(지은이|저자|글\s*·?\s*그림|글|저|엮은이|옮긴이|역자|역|편저)\s*[:：]\s*/gi, '')
-    .replace(/\s*\((지은이|저자|글|그림|옮긴이|역자|역|엮은이|지음|옮김)\)\s*/gi, '')
-    .replace(/\s*(지음|옮김|엮음)\s*$/g, '')
-    .split(/\s*[,;/]\s*/)[0]
-    .trim();
+  const sp = splitAuthorTranslator(s);
+  return (sp.author || String(s || '')).split(/\s*[,;/]\s*/)[0].trim();
 }
 
 async function queryData4LibraryBooks(title, author, isbn, diag) {
@@ -2878,24 +2931,13 @@ async function queryData4LibraryBooks(title, author, isbn, diag) {
         }
       } catch (e) {}
     }
-    // 저자·역자 분리 파싱 (예: "존 도 (지은이), 홍길동 (옮긴이)")
-    const rawAuthors = String(picked.authors || '').replace(/^지은이\s*:\s*/,'').trim();
-    const authorParts = rawAuthors.split(/\s*[,;/]\s*/).filter(Boolean);
-    const writers = [], translators = [];
-    for (const part of authorParts) {
-      if (/(옮긴이|역자|번역|옮김|\b역\b)/.test(part)) {
-        const cleanT = part.replace(/\s*\([^)]*\)/g, '').replace(/\s*(옮긴이|역자|번역|옮김|역)$/g, '').trim();
-        if (cleanT) translators.push(cleanT);
-      } else {
-        const cleanW = part.replace(/\s*\([^)]*\)/g, '').replace(/\s*(지은이|저자|글|지음|그림|엮은이|편저)$/g, '').trim();
-        if (cleanW) writers.push(cleanW);
-      }
-    }
+    // 저자·역자 분리 파싱 (예: "지은이: A ; 옮긴이: B", "A (지은이), B (옮긴이)", "A [지음] ; B 옮김")
+    const sp = splitAuthorTranslator(picked.authors || '');
     return {
       cover,
       title: String(picked.bookname || '').trim(),
-      author: writers.length ? writers.join(', ') : rawAuthors,
-      translator: translators.join(', '),
+      author: sp.author || String(picked.authors || '').trim(),
+      translator: sp.translator,
       publisher: String(picked.publisher || '').trim(),
       pubDate: String(picked.publication_year || '').trim(),
       isbn: isbn13,
@@ -3263,7 +3305,7 @@ window.autoFetchCover = async function(bookId, title, author, reopenTarget) {
   }
   const b = state.owned.find(x => x.id === bookId);
   if (b) {
-    if ((!b.author || b.author === '미상') && info.author) b.author = info.author;
+    if ((!b.author || b.author === '미상' || isDirtyAuthor(b.author)) && info.author) b.author = info.author;
     if (!b.translator && info.translator) b.translator = info.translator;
     if (!b.publisher && info.publisher) b.publisher = info.publisher;
     if (!b.pubDate && info.pubDate) b.pubDate = info.pubDate;
@@ -3275,7 +3317,7 @@ window.autoFetchCover = async function(bookId, title, author, reopenTarget) {
   }
   const l = state.logs.find(x => x.id === bookId || x.bookId === bookId);
   if (l) {
-    if ((!l.author || l.author === '미상') && info.author) l.author = info.author;
+    if ((!l.author || l.author === '미상' || isDirtyAuthor(l.author)) && info.author) l.author = info.author;
     if (!l.translator && info.translator) l.translator = info.translator;
     if (!l.publisher && info.publisher) l.publisher = info.publisher;
     if (!l.pubDate && info.pubDate) l.pubDate = info.pubDate;
@@ -3373,17 +3415,23 @@ window.commitShelfScan = async function() {
         state.images[nb.id].cover = info.cover;
         coverCount++;
       }
+      if ((!nb.author || nb.author === '미상' || isDirtyAuthor(nb.author)) && info.author) nb.author = info.author;
+      if (!nb.translator && info.translator) nb.translator = info.translator;
       if (!nb.publisher && info.publisher) { nb.publisher = info.publisher; metaCount++; }
       if (!nb.pubDate && info.pubDate) nb.pubDate = info.pubDate;
       if (!nb.isbn && info.isbn) nb.isbn = info.isbn;
       if (!nb.description && info.description) nb.description = info.description;
+      if (!nb.authorBio && info.authorBio) nb.authorBio = info.authorBio;
       if ((!nb.pages || nb.pages === 240) && info.pages) nb.pages = info.pages;
       const linkedLog = state.logs.find(x => x.bookId === nb.id || x.id === nb.id);
       if (linkedLog) {
+        if ((!linkedLog.author || linkedLog.author === '미상' || isDirtyAuthor(linkedLog.author)) && nb.author) linkedLog.author = nb.author;
+        if (!linkedLog.translator && nb.translator) linkedLog.translator = nb.translator;
         if (!linkedLog.publisher && nb.publisher) linkedLog.publisher = nb.publisher;
         if (!linkedLog.pubDate && nb.pubDate) linkedLog.pubDate = nb.pubDate;
         if (!linkedLog.isbn && nb.isbn) linkedLog.isbn = nb.isbn;
         if (!linkedLog.description && nb.description) linkedLog.description = nb.description;
+        if (!linkedLog.authorBio && nb.authorBio) linkedLog.authorBio = nb.authorBio;
       }
     }
   }
