@@ -871,13 +871,84 @@
     color: #fff !important;
     border-color: #9b2c2c !important;
   }
+  /* ---------- Image & Text Zoom Lightbox (v19) ---------- */
+  .photo-preview.has-img { cursor: zoom-in; }
+  .zoom-backdrop {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(12, 10, 9, 0.9);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 16px;
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .zoom-backdrop.open { display: flex; }
+  .zoom-topbar {
+    position: absolute; top: max(12px, env(safe-area-inset-top)); left: 16px; right: 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    color: #f6f3ed; font-size: 14px; font-weight: 600;
+    pointer-events: none;
+  }
+  .zoom-topbar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .zoom-close {
+    pointer-events: auto;
+    min-width: 44px; min-height: 44px; padding: 0 14px;
+    border-radius: 999px; border: 1px solid rgba(255,255,255,.32);
+    background: rgba(30,27,24,.78); color: #fff;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .zoom-img-wrap {
+    max-width: 96vw; max-height: 82vh;
+    overflow: auto; -webkit-overflow-scrolling: touch;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 10px;
+  }
+  .zoom-img-wrap img {
+    max-width: 94vw; max-height: 80vh;
+    width: auto; height: auto; object-fit: contain;
+    border-radius: 8px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.55);
+    background: #1c1917;
+  }
+  .text-zoom-card {
+    width: min(640px, 94vw);
+    max-height: 82vh;
+    display: flex; flex-direction: column; gap: 12px;
+    background: var(--surface, #1f1b18);
+    color: var(--ink, #f5f2ec);
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 18px 48px rgba(0,0,0,.55);
+  }
+  .text-zoom-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 15px; font-weight: 700;
+  }
+  .text-zoom-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .text-zoom-area {
+    width: 100%; min-height: 46vh; max-height: 62vh;
+    resize: none;
+    border: 1px solid var(--border, rgba(255,255,255,.18));
+    border-radius: 12px;
+    background: var(--bg, #141210);
+    color: var(--ink, #f5f2ec);
+    padding: 14px;
+    font-size: 16px; line-height: 1.72;
+    font-family: inherit;
+    box-sizing: border-box;
+  }
+  .text-zoom-actions {
+    display: flex; gap: 8px; justify-content: flex-end;
+  }
+  .textarea.zoomable { cursor: zoom-in; }
 </style>
 </head>
 <body>
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v18</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v19</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -1014,6 +1085,32 @@
 <!-- Detail / Edit Modal -->
 <div class="modal-backdrop" id="detailModal">
   <div class="modal" id="detailModalBody"></div>
+</div>
+
+<!-- Image Zoom Lightbox Modal (v19) -->
+<div class="zoom-backdrop" id="imgZoomModal" onclick="closeImgZoom()">
+  <div class="zoom-topbar">
+    <span id="imgZoomTitle">사진 확대</span>
+    <button type="button" class="zoom-close" onclick="closeImgZoom()">닫기 ✕</button>
+  </div>
+  <div class="zoom-img-wrap" onclick="event.stopPropagation()">
+    <img id="imgZoomTarget" src="" alt="확대 사진">
+  </div>
+</div>
+
+<!-- Text Zoom Reader / Editor Modal (v19) -->
+<div class="zoom-backdrop" id="textZoomModal" onclick="closeTextZoom(false)">
+  <div class="text-zoom-card" onclick="event.stopPropagation()">
+    <div class="text-zoom-head">
+      <span id="textZoomTitle">내용 보기</span>
+      <button type="button" class="btn sm" onclick="closeTextZoom(false)">닫기</button>
+    </div>
+    <textarea id="textZoomArea" class="text-zoom-area" placeholder="내용을 입력해 주세요."></textarea>
+    <div class="text-zoom-actions">
+      <button type="button" class="btn sm" onclick="closeTextZoom(false)">취소</button>
+      <button type="button" class="btn primary sm" onclick="closeTextZoom(true)">적용</button>
+    </div>
+  </div>
 </div>
 
 <!-- Add Book Modal -->
@@ -1657,7 +1754,7 @@ window.openLogDetail = function(logId) {
     <div class="book-sub">${esc(l.author)}${l.publisher?' · '+esc(l.publisher):''}${l.pubDate?' · '+esc(l.pubDate):''} · ${esc(l.genre)} · ${esc(l.format)}</div>
     <div class="photo-grid">
       <div class="photo-box">
-        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:contain;">` : '기본 표지'}</div>
+        <div class="photo-preview ${imgs.cover ? 'has-img' : ''}" ${imgs.cover ? `onclick="openImgZoom('${imgKey}','cover','${esc(l.title)}')"` : ''}>${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:contain;">` : '기본 표지'}</div>
         <div class="photo-actions">
           <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','cover',this,'log:${l.id}')"></label>
           <button type="button" class="btn sm" onclick="autoFetchCover('${imgKey}','${esc(l.title)}','${esc(l.author)}','log:${l.id}')">🔍 인터넷 표지 찾기</button>
@@ -1665,7 +1762,7 @@ window.openLogDetail = function(logId) {
         </div>
       </div>
       <div class="photo-box">
-        <div class="photo-preview spine-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:contain;">` : '기본 책등'}</div>
+        <div class="photo-preview spine-preview ${imgs.spine ? 'has-img' : ''}" ${imgs.spine ? `onclick="openImgZoom('${imgKey}','spine','${esc(l.title)}')"` : ''}>${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:contain;">` : '기본 책등'}</div>
         <div class="photo-actions">
           <label class="btn sm" style="cursor:pointer;position:relative;">📷 책등 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${imgKey}','spine',this,'log:${l.id}')"></label>
           <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${imgKey}','spine','log:${l.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
@@ -1704,14 +1801,14 @@ window.openLogDetail = function(logId) {
         <label class="field-lbl" style="margin:0;">책 소개</label>
         <button type="button" class="btn sm" onclick="fetchRichBookDesc('log','${l.id}')">🔍 책 소개 보강</button>
       </div>
-      <textarea id="editLogDesc" class="textarea" placeholder="책 줄거리·소개">${esc(l.description || '')}</textarea>
+      <textarea id="editLogDesc" class="textarea zoomable" readonly onclick="openTextZoom('editLogDesc','책 소개','${esc(l.title)}')" placeholder="책 줄거리·소개 (눌러서 크게 보기)">${esc(l.description || '')}</textarea>
     </div>
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
         <label class="field-lbl" style="margin:0;">저자·역자 소개</label>
         <button type="button" class="btn sm" onclick="fetchOnlyBio('log','${l.id}')">🔍 저자·역자 소개 찾기</button>
       </div>
-      <textarea id="editLogAuthorBio" class="textarea" placeholder="저자·번역가 약력 및 소개">${esc(l.authorBio || '')}</textarea>
+      <textarea id="editLogAuthorBio" class="textarea zoomable" readonly onclick="openTextZoom('editLogAuthorBio','저자·역자 소개','${esc(l.title)}')" placeholder="저자·번역가 약력 및 소개 (눌러서 크게 보기)">${esc(l.authorBio || '')}</textarea>
     </div>
     <div>
       <label class="field-lbl">별점</label>
@@ -1789,7 +1886,7 @@ window.openOwnedDetail = function(bookId) {
     </div>
     <div class="photo-grid">
       <div class="photo-box">
-        <div class="photo-preview">${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:contain;">` : '기본 표지'}</div>
+        <div class="photo-preview ${imgs.cover ? 'has-img' : ''}" ${imgs.cover ? `onclick="openImgZoom('${b.id}','cover','${esc(b.title)}')"` : ''}>${imgs.cover ? `<img src="${imgs.cover}" style="width:100%;height:100%;object-fit:contain;">` : '기본 표지'}</div>
         <div class="photo-actions">
           <label class="btn sm" style="cursor:pointer;position:relative;">📷 표지 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','cover',this,'owned:${b.id}')"></label>
           <button type="button" class="btn sm" onclick="autoFetchCover('${b.id}','${esc(b.title)}','${esc(b.author)}','owned:${b.id}')">🔍 인터넷 표지 찾기</button>
@@ -1797,7 +1894,7 @@ window.openOwnedDetail = function(bookId) {
         </div>
       </div>
       <div class="photo-box">
-        <div class="photo-preview spine-preview">${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:contain;">` : '기본 책등'}</div>
+        <div class="photo-preview spine-preview ${imgs.spine ? 'has-img' : ''}" ${imgs.spine ? `onclick="openImgZoom('${b.id}','spine','${esc(b.title)}')"` : ''}>${imgs.spine ? `<img src="${imgs.spine}" style="width:100%;height:100%;object-fit:contain;">` : '기본 책등'}</div>
         <div class="photo-actions">
           <label class="btn sm" style="cursor:pointer;position:relative;">📷 책등 업로드<input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;" onchange="handleImgUpload('${b.id}','spine',this,'owned:${b.id}')"></label>
           <button type="button" class="btn sm ${imgs.spine ? 'danger' : ''}" ${imgs.spine ? `onclick="resetImg('${b.id}','spine','owned:${b.id}')"` : 'disabled style="opacity:.45;cursor:default;"'}>원래대로</button>
@@ -1833,14 +1930,14 @@ window.openOwnedDetail = function(bookId) {
         <label class="field-lbl" style="margin:0;">책 소개</label>
         <button type="button" class="btn sm" onclick="fetchRichBookDesc('owned','${b.id}')">🔍 책 소개 보강</button>
       </div>
-      <textarea id="editOwnedDesc" class="textarea" placeholder="책 줄거리·소개">${esc(b.description || '')}</textarea>
+      <textarea id="editOwnedDesc" class="textarea zoomable" readonly onclick="openTextZoom('editOwnedDesc','책 소개','${esc(b.title)}')" placeholder="책 줄거리·소개 (눌러서 크게 보기)">${esc(b.description || '')}</textarea>
     </div>
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
         <label class="field-lbl" style="margin:0;">저자·역자 소개</label>
         <button type="button" class="btn sm" onclick="fetchOnlyBio('owned','${b.id}')">🔍 저자·역자 소개 찾기</button>
       </div>
-      <textarea id="editOwnedAuthorBio" class="textarea" placeholder="저자·번역가 약력 및 소개">${esc(b.authorBio || '')}</textarea>
+      <textarea id="editOwnedAuthorBio" class="textarea zoomable" readonly onclick="openTextZoom('editOwnedAuthorBio','저자·역자 소개','${esc(b.title)}')" placeholder="저자·번역가 약력 및 소개 (눌러서 크게 보기)">${esc(b.authorBio || '')}</textarea>
     </div>
     <div style="display:flex;gap:8px;justify-content:space-between;">
       <button class="btn danger sm" onclick="deleteOwned('${b.id}')">서재에서 삭제</button>
@@ -3700,6 +3797,58 @@ function renderAll() {
   renderOwnedTab();
   renderChallengeTab();
 }
+
+/* ---------- Image & Text Zoom Lightbox (v19) ---------- */
+window.openImgZoom = function(imgKey, kind, title) {
+  const src = state.images?.[imgKey]?.[kind];
+  if (!src) return;
+  const modal = document.getElementById('imgZoomModal');
+  const target = document.getElementById('imgZoomTarget');
+  const lbl = document.getElementById('imgZoomTitle');
+  if (!modal || !target) return;
+  target.src = src;
+  if (lbl) lbl.textContent = `${kind === 'spine' ? '책등' : '표지'} 확대${title ? ' · ' + title : ''}`;
+  modal.classList.add('open');
+};
+window.closeImgZoom = function() {
+  const modal = document.getElementById('imgZoomModal');
+  if (modal) modal.classList.remove('open');
+  const target = document.getElementById('imgZoomTarget');
+  if (target) target.src = '';
+};
+
+let _textZoomTargetId = null;
+window.openTextZoom = function(targetId, heading, bookTitle) {
+  const srcEl = document.getElementById(targetId);
+  const modal = document.getElementById('textZoomModal');
+  const area = document.getElementById('textZoomArea');
+  const lbl = document.getElementById('textZoomTitle');
+  if (!srcEl || !modal || !area) return;
+  _textZoomTargetId = targetId;
+  area.value = srcEl.value || '';
+  area.placeholder = srcEl.placeholder || '내용을 입력해 주세요.';
+  if (lbl) lbl.textContent = `${heading || '내용 보기'}${bookTitle ? ' · ' + bookTitle : ''}`;
+  modal.classList.add('open');
+};
+window.closeTextZoom = function(apply) {
+  const modal = document.getElementById('textZoomModal');
+  const area = document.getElementById('textZoomArea');
+  if (apply && _textZoomTargetId && area) {
+    const srcEl = document.getElementById(_textZoomTargetId);
+    if (srcEl) {
+      srcEl.value = area.value;
+      toast('내용을 반영했어요. 아래 [정보 저장]을 누르면 저장돼요.');
+    }
+  }
+  _textZoomTargetId = null;
+  if (modal) modal.classList.remove('open');
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('imgZoomModal')?.classList.contains('open')) closeImgZoom();
+    if (document.getElementById('textZoomModal')?.classList.contains('open')) closeTextZoom(false);
+  }
+});
 
 loadState();
 renderAll();
