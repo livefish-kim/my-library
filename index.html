@@ -121,8 +121,8 @@
 
   .main-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
   }
 
   .main-tab {
@@ -131,16 +131,21 @@
     background: var(--surface);
     color: var(--ink-2);
     border-radius: 11px;
-    padding: 9px 4px;
-    font-size: 13px;
+    padding: 9px 2px;
+    font-size: 12px;
     font-weight: 700;
+    letter-spacing: -0.03em;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 2px;
     white-space: nowrap;
     transition: all 0.15s ease;
+    min-width: 0;
+  }
+  @media (max-width: 359px) {
+    .main-tab { font-size: 11px; letter-spacing: -0.04em; }
   }
 
   .main-tab.active {
@@ -484,6 +489,22 @@
   }
   .tag.done { background: var(--green-soft); color: var(--green); border-color: var(--green); }
   .tag.reading { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
+  .tag.blue { background: var(--blue-soft); color: var(--blue); border-color: var(--blue); }
+
+  /* 신간도서 · 일월구독서회 (v24) */
+  #newSubGroup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .new-source-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .new-source-text { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+  .new-source-link { font-size: 12.5px; color: var(--accent); font-weight: 700; text-decoration: none; border-bottom: 1px solid var(--accent); line-height: 1.4; }
+  .new-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .new-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .new-title { font-size: 14px; font-weight: 700; line-height: 1.35; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+  .new-price { font-size: 12.5px; font-weight: 800; color: var(--accent); white-space: nowrap; flex: 0 0 auto; }
+  .new-meta { font-size: 12px; color: var(--ink-2); }
+  .new-desc { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .new-card-foot { display: flex; justify-content: flex-end; margin-top: 3px; }
+  .new-add-btn { min-height: 34px; padding: 6px 12px; }
+  .new-add-btn.added { background: var(--green-soft); color: var(--green); border-color: var(--green); opacity: 1; cursor: default; }
 
   /* Cover Grid View */
   .cover-grid {
@@ -960,13 +981,14 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v23</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v24</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
       <button class="main-tab active" data-tab="log">🔖 독서록</button>
       <button class="main-tab" data-tab="owned">📚 소장 도서</button>
       <button class="main-tab" data-tab="challenge">🎯 독파 챌린지</button>
+      <button class="main-tab" data-tab="new">🆕 신간도서</button>
     </nav>
   </header>
 
@@ -1091,6 +1113,21 @@
         <div id="excludedList"></div>
       </div>
     </section>
+
+    <!-- TAB 4: 신간도서 · 일월구독서회 (v24) -->
+    <section id="panel-new" class="panel">
+      <div class="card filter-bar">
+        <div class="seg-group" id="newSubGroup">
+          <button class="seg-btn active" data-sub="new" type="button">신간도서 (24)</button>
+          <button class="seg-btn" data-sub="ilwol" type="button">일월구독서회 (14)</button>
+        </div>
+        <div id="newSourceRow"></div>
+        <div class="search-row">
+          <input id="newSearch" class="input" type="search" placeholder="신간 검색 (제목·저자·역자·출판사·소개, 띄어쓰기 무시)" style="min-width:0;">
+        </div>
+      </div>
+      <div id="newContainer"></div>
+    </section>
   </main>
 </div>
 
@@ -1199,6 +1236,52 @@ const DEFAULT_LOGS = [
   { id:'l3', bookId:'f1', title:'긴긴밤', author:'루리', genre:'동화/소설', format:'종이책', pages:144, heightMm:185, color:'#2d6a4f', finishedAt:'2026-10-12', rating:5, review:'짧지만 오래 남는 이야기.', quote:'너와 함께였던 모든 밤은 긴긴밤이었어.' }
 ];
 
+/* ---------- v24: 복음과상황 434호 새 책 맛보기 24권 ---------- */
+const NEW_BOOKS = [
+  { title: "다섯 가지 키워드로 읽는 고대 이스라엘 역사", author: "김근주", translator: "", publisher: "포이에마", price: 18800, desc: "신명기 역사서(여호수아-열왕기)를 키워드(전쟁·여성·왕정·예언자·개혁)로 살핀다." },
+  { title: "성도의 서재", author: "한재술", translator: "", publisher: "그책의사람들", price: 21000, desc: "신앙 도서를 통해 성숙을 경험한 저자의 독서법, 신앙 여정, 서재 만드는 법을 담았다." },
+  { title: "교부 시대 기독교 여성들", author: "린 코힉·에이미 휴즈", translator: "최정호", publisher: "너머서", price: 35000, desc: "테클라부터 에우도키아까지, 2-5세기 기독교 여성들의 삶과 신앙, 유산을 돌아본다." },
+  { title: "기도의 원을 그려라", author: "마크 배터슨", translator: "변윤미", publisher: "CUP", price: 22000, desc: "땅에 그린 원 안에서 응답될 때까지 기도한 유대 현자 이야기에서 배우는 믿음의 원리." },
+  { title: "바이블리캡", author: "타라 리 코블", translator: "김명희", publisher: "야다북스", price: 58000, desc: "성경을 쉬운 해설과 함께 시간순으로 365일간 읽고 묵상하도록 구성한 통독 안내서." },
+  { title: "오직 나답게 산다는 것은", author: "제임스 마틴", translator: "김성웅", publisher: "생활성서사", price: 13000, desc: "토머스 머튼, 헨리 나우웬이 남긴 통찰에 바탕하여 ‘참자아’를 발견하는 길을 제시한다." },
+  { title: "마음 가드닝", author: "이설아", translator: "", publisher: "생각비행", price: 16500, desc: "숲정원을 가꾸며 글쓰기 공동체를 운영해온 저자가 삶의 길목에서 쓴 글들을 묶었다." },
+  { title: "기도가 다시 흐르기 시작할 때", author: "조태성", translator: "", publisher: "소유", price: 16000, desc: "주기도문을 우리네 삶 자리에서 풀어낸 기도 안내서. 기도를 망설이는 이들을 위한 책." },
+  { title: "하나님께 기도하셨습니까", author: "진규선", translator: "", publisher: "지우", price: 12000, desc: "‘성공 신화’ ‘기적 치유’ ‘계시 예언’을 위한 주문으로 변질된 기도의 자리를 돌아본다." },
+  { title: "순종 안에서의 자유", author: "윌리엄 스트링펠로우", translator: "최자혜", publisher: "비아", price: 13000, desc: "현대 도시와 제도 속 잉여가 되어가는 교회의 현실을 짚고, 복음 증언의 길을 모색한다." },
+  { title: "크리스마스 캐럴", author: "찰스 디킨스", translator: "임상훈", publisher: "열림원", price: 17000, desc: "200년 가까이 사랑받은 크리스마스 고전. 물질적 풍요 앞 인간다움이 무엇인지 묻는다." },
+  { title: "누구나 아침에 일어나기 힘든 날이 있다", author: "앨런 노블", translator: "윤종석", publisher: "IVP", price: 11000, desc: "정신적 고통, 마음고생의 문제를 신앙적으로 다루는 책. “삶이 짐이자 선물이라는 역설”." },
+  { title: "놀면서 배우는 재미쏙쏙 주기도문", author: "인영애 외 4인", translator: "", publisher: "사자와어린양", price: 32000, desc: "어린이가 놀이·활동 등을 통해 주기도문을 온몸으로 배우도록 구성한 활동 자료집." },
+  { title: "농어촌 기본소득 실험 보고서", author: "이다현·하승우·한인정", translator: "", publisher: "한티재", price: 14000, desc: "2026년 2월부터 옥천 주민에게 지급된 농어촌 기본소득을 다각도로 다룬 현장 보고서." },
+  { title: "영성 수업", author: "마이스터 에크하르트", translator: "김순현", publisher: "비아토르", price: 17000, desc: "대표적 중세 신비가의 입문적 논고들. 저자의 설교·주해집도 시리즈로 출간될 예정이다." },
+  { title: "생명, 예수를 품다", author: "김호경", translator: "", publisher: "뜰힘", price: 10000, desc: "예수의 오심을 둘러싼 인물들 이야기를 통해 하나님 나라의 의미를 짚는 대림절 묵상집." },
+  { title: "떠내려가지 않는 신앙", author: "김형원", translator: "", publisher: "대장간", price: 25000, desc: "성공주의·물질주의·탈교회 등 현대의 풍조를 고려한 신학 논증을 담은 히브리서 해설집." },
+  { title: "바이블 55: The Kingdom", author: "박유식", translator: "", publisher: "이미아직", price: 17000, desc: "성경을 큰 그림으로 만나는 ‘입문자용 완주 코스’, 하나님 나라 시작·확장을 다룬 제1권." },
+  { title: "복음이 걸어온 길", author: "이종훈", translator: "", publisher: "좋은씨앗", price: 18000, desc: "20년간 선교 유적지를 누빈 전문가가 복원한 초기 한국 기독교의 발자취, 현장 순례기." },
+  { title: "교회가 일하기를 멈출 때", author: "앤드루 루트 외 1인", translator: "서재은", publisher: "성서유니온", price: 18000, desc: "위기감 때문에 프로그램과 전략 짜기에 분주한 교회에 ‘기다림’이라는 해법을 제시한다." },
+  { title: "한국의 기독교시온주의", author: "배근주·박선교 (기사연 엮음)", translator: "", publisher: "동연", price: 22000, desc: "이스라엘 수구적 민족주의 ‘시온주의’가 미국-한국에 이식된 과정과 메커니즘을 짚는다." },
+  { title: "구약의 눈으로 바라본 예수의 복음", author: "송민원", translator: "", publisher: "복있는사람", price: 16000, desc: "예수의 핵심 가르침을 구약이라는 뿌리, 원어 분석과 지혜 전통에 비추어 해석하는 책." },
+  { title: "애도한다는 것", author: "서승 외 9인 (조경희·권혁태 엮음)", translator: "", publisher: "돌고래", price: 25000, desc: "사상가 서경식 3주기에 각자의 방식으로 애도하고 그의 사유를 심화한 글들을 모았다." },
+  { title: "내가 죽어야 한다면_시와 산문", author: "리파아트 알아리르", translator: "조진영", publisher: "두번째테제", price: 22000, desc: "가자지구에서 이스라엘의 공습으로 마흔넷에 사망한 팔레스타인 작가·교육자의 유고집." }
+];
+
+/* ---------- v24: 일월구독서회 14권 (엔도 슈사쿠 함께 읽기) ---------- */
+const ILWOL_BOOKS = [
+  { title: "엔도 슈사쿠와 기리시탄", author: "권요섭", translator: "", publisher: "엘까미노 (2025)", status: "비치중", library: "지산초록 (일 236.913-ㄱ531ㅇ, 3층) · 세교 (236.913-ㄱ531ㅇ, 신간 2층)" },
+  { title: "침묵", author: "엔도 슈사쿠", translator: "공문혜/김윤성", publisher: "홍성사/바오로딸", status: "비치중", library: "팽성 (833.6-ㅇ329ㅊ) · 지산초록 (일 833.6-ㅇ329ㅊ) · 배다리 2003 (이관 833.6-ㅇ329ㅊ, 지하서고) / 장당 대출중(~2027.01.16) · 배다리 2009 연체" },
+  { title: "〈침묵〉의 소리", author: "엔도 슈사쿠", translator: "김승철", publisher: "동연 (2016)", status: "VIP 대출중", library: "비전 (834-ㅇ329ㅊ, 2층) · 반납예정 2027.04.08" },
+  { title: "사무라이", author: "엔도 슈사쿠", translator: "송태욱", publisher: "뮤진트리 (2021)", status: "비치중", library: "배다리 (833.6-ㅇ329ㅅ, 3층 제2종합)" },
+  { title: "바다와 독약", author: "엔도 슈사쿠", translator: "박유미", publisher: "창비", status: "비치중", library: "장당 (전집 808-ㅊ158ㅅ-28, 2종합 3층) · 배다리 (전 808.3-ㅊ158ㅊ-28, 3층 제2종합)" },
+  { title: "예수의 생애", author: "엔도 슈사쿠", translator: "이평춘", publisher: "가톨릭 (2021)", status: "비치중", library: "배다리 (232.8-ㅇ329ㅇ, 2층 제1종합)" },
+  { title: "바보", author: "엔도 슈사쿠", translator: "김승철", publisher: "문학과지성사 (2020)", status: "비치중", library: "매봉작은 (일 833.6-ㅇ329ㅂ, 유일 소장)" },
+  { title: "깊은 강", author: "엔도 슈사쿠", translator: "유숙자", publisher: "민음사", status: "비치중", library: "지산초록 (일 808-ㅅ374-160) · 오성/세교/진위 (833.6-ㅇ329ㄱ) · 안중 (전집 808-ㅅ374ㅁ-160) · 매봉×2 (일 808.9-ㅅ374ㅁ-160) · 근현대음악 (808.3-ㅁ986ㅅ-160) / 장당·비전·배다리 대출중" },
+  { title: "전쟁과 사랑", author: "엔도 슈사쿠", translator: "", publisher: "바오로딸 (2020)", status: "평택 미소장", library: "화성동탄중앙 · 동탄중앙이음터 · 수원 매여울 · 한림 대출가능 (12-28 조사)" },
+  { title: "총과 십자가", author: "엔도 슈사쿠", translator: "", publisher: "불휘미디어 (2025)", status: "평택 미소장", library: "수원 선경 · 경기도서관 대출가능 / 2025 신간(2027 희망도서 가능)" },
+  { title: "신의 아이 신들의 아이", author: "엔도 슈사쿠", translator: "", publisher: "어문학사 (2010)", status: "평택 미소장", library: "화성동탄중앙 등 3곳 · 수원 3곳 대출가능 (12-28 조사)" },
+  { title: "사해 부근에서", author: "엔도 슈사쿠", translator: "", publisher: "바오로딸 (2011)", status: "평택 미소장", library: "화성동탄중앙 대출가능 (12-28 조사)" },
+  { title: "내가 버린 여자", author: "엔도 슈사쿠", translator: "", publisher: "어문학사 (2007)", status: "평택 미소장", library: "안성 공도 (833.6-엔25ㄴ) · 화성동탄중앙 대출가능 (12-28 조사)" },
+  { title: "여자의 일생 제1부 기쿠 이야기", author: "엔도 슈사쿠", translator: "", publisher: "홍성사 (1986, 절판)", status: "평택 미소장", library: "광명시하안 (경기 유일 소장, 12-28 조사)" }
+];
+
 let state = {
   tab: 'log',
   logView: 'shelf',
@@ -1213,6 +1296,8 @@ let state = {
   ownedGenre: 'all',
   ownedFormat: 'all',
   ownedQuery: '',
+  newSub: 'new',
+  newQuery: '',
   owned: [],
   logs: [],
   excludedIds: [],
@@ -1763,6 +1848,103 @@ window.restoreBook = function(id) {
   renderChallengeTab();
 };
 
+/* ---------- TAB 4: 신간도서 · 일월구독서회 (v24) ---------- */
+function isTitleInOwned(title) {
+  const nt = norm(title);
+  return state.owned.some(b => norm(b.title) === nt);
+}
+
+function renderNewTab() {
+  const isIlwol = state.newSub === 'ilwol';
+  document.querySelectorAll('#newSubGroup .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.newSub));
+  const q = norm(state.newQuery);
+  const srcRow = document.getElementById('newSourceRow');
+  const searchEl = document.getElementById('newSearch');
+  const cont = document.getElementById('newContainer');
+  if (!srcRow || !cont) return;
+  if (isIlwol) {
+    searchEl.placeholder = '일월구독서회 검색 (제목·저자·출판사·소장처, 띄어쓰기 무시)';
+    const items = ILWOL_BOOKS.map((b, i) => ({ b, i })).filter(({ b }) =>
+      !q || norm(b.title + b.author + (b.translator || '') + b.publisher + b.status + b.library).includes(q)
+    );
+    srcRow.innerHTML = `<div class="new-source-line">
+      <span class="new-source-text">일월구독서회 · 엔도 슈사쿠 함께 읽기 <b>${ILWOL_BOOKS.length}권</b> · 매월 첫째 월요일 21:00${q ? ` · 검색 ${items.length}권` : ''}</span>
+      <span class="brand-sub">평택시립도서관 소장 현황 · 2026-12-29 기준</span>
+    </div>`;
+    if (!items.length) { cont.innerHTML = `<div class="card empty-state">검색 결과가 없어요.</div>`; return; }
+    cont.innerHTML = `<div class="book-list">${items.map(({ b, i }) => {
+      const added = isTitleInOwned(b.title);
+      const stCls = b.status === '비치중' ? 'done' : (b.status === 'VIP 대출중' ? 'blue' : 'reading');
+      return `<div class="new-card">
+        <div class="new-card-top">
+          <div class="new-title">${i + 1}. ${esc(b.title)}</div>
+          <span class="tag ${stCls}" style="flex:0 0 auto;">${esc(b.status)}</span>
+        </div>
+        <div class="new-meta">${esc(b.author)}${b.translator ? ' · ' + esc(b.translator) + ' 옮김' : ''} · ${esc(b.publisher)}</div>
+        <div class="new-desc">📍 ${esc(b.library)}</div>
+        <div class="new-card-foot">
+          <button type="button" class="btn sm new-add-btn ${added ? 'added' : 'primary'}" ${added ? 'disabled' : ''} onclick="addNewBookToOwned('ilwol', ${i})">${added ? '담김 ✓' : '+ 내 서재 담기'}</button>
+        </div>
+      </div>`;
+    }).join('')}</div>`;
+    return;
+  }
+  searchEl.placeholder = '신간 검색 (제목·저자·역자·출판사·소개, 띄어쓰기 무시)';
+  const items = NEW_BOOKS.map((b, i) => ({ b, i })).filter(({ b }) =>
+    !q || norm(b.title + b.author + (b.translator || '') + b.publisher + b.desc).includes(q)
+  );
+  srcRow.innerHTML = `<div class="new-source-line">
+    <a class="new-source-link" href="https://www.goscon.co.kr/news/articleView.html?idxno=42292" target="_blank" rel="noopener">복음과상황 434호 새 책 맛보기 · 2026-12-28 ↗</a>
+    <span class="brand-sub">총 <b>${NEW_BOOKS.length}권</b>${q ? ` · 검색 ${items.length}권` : ''}</span>
+  </div>`;
+  if (!items.length) { cont.innerHTML = `<div class="card empty-state">검색 결과가 없어요.</div>`; return; }
+  cont.innerHTML = `<div class="book-list">${items.map(({ b, i }) => {
+    const added = isTitleInOwned(b.title);
+    return `<div class="new-card">
+      <div class="new-card-top">
+        <div class="new-title">${i + 1}. ${esc(b.title)}</div>
+        <div class="new-price">${Number(b.price).toLocaleString('ko-KR')}원</div>
+      </div>
+      <div class="new-meta">${esc(b.author)}${b.translator ? ' · ' + esc(b.translator) + ' 옮김' : ''} · ${esc(b.publisher)}</div>
+      <div class="new-desc">${esc(b.desc)}</div>
+      <div class="new-card-foot">
+        <button type="button" class="btn sm new-add-btn ${added ? 'added' : 'primary'}" ${added ? 'disabled' : ''} onclick="addNewBookToOwned('new', ${i})">${added ? '담김 ✓' : '+ 내 서재 담기'}</button>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+window.addNewBookToOwned = function(src, idx) {
+  const list = src === 'ilwol' ? ILWOL_BOOKS : NEW_BOOKS;
+  const b = list[Number(idx)];
+  if (!b) return;
+  if (isTitleInOwned(b.title)) { toast('이미 내 서재에 담겨 있어요.'); renderNewTab(); return; }
+  const color = COLORS[(state.owned.length + state.logs.length) % COLORS.length];
+  const isIlwol = src === 'ilwol';
+  state.owned.unshift({
+    id: 'b_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    title: b.title,
+    author: b.author,
+    translator: b.translator || '',
+    publisher: b.publisher || '',
+    description: isIlwol
+      ? '일월구독서회 공동 도서 (엔도 슈사쿠 함께 읽기)\n평택시립도서관 소장 현황(2026-12-29): ' + b.library + ' [' + b.status + ']'
+      : (b.desc || ''),
+    genre: '일반',
+    format: '종이책',
+    pages: 220,
+    heightMm: 200,
+    color,
+    shelf: 'mine',
+    status: 'unread',
+    price: b.price || null,
+    recommendReason: isIlwol ? '일월구독서회 · 엔도 슈사쿠 함께 읽기 도서' : '복음과상황 434호 새 책 맛보기 (2026-12-28)'
+  });
+  saveOwned();
+  renderAll();
+  toast('「' + b.title + '」 내 서재에 담았어요.');
+};
+
 /* ---------- MODALS ---------- */
 window.closeModal = id => document.getElementById(id).classList.remove('open');
 
@@ -2253,6 +2435,16 @@ document.querySelectorAll('#stageFilterGroup .seg-btn').forEach(btn => {
     renderChallengeTab();
   };
 });
+document.querySelectorAll('#newSubGroup .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    state.newSub = btn.dataset.sub;
+    state.newQuery = '';
+    const s = document.getElementById('newSearch');
+    if (s) s.value = '';
+    renderNewTab();
+  };
+});
+document.getElementById('newSearch').oninput = e => { state.newQuery = e.target.value; renderNewTab(); };
 
 document.getElementById('logYearSelect').onchange = e => { state.logYear = e.target.value; renderLogTab(); };
 document.getElementById('logGenre').onchange = e => { state.logGenre = e.target.value; renderLogTab(); };
@@ -3986,6 +4178,7 @@ function renderAll() {
   renderLogTab();
   renderOwnedTab();
   renderChallengeTab();
+  renderNewTab();
 }
 
 /* ---------- Image & Text Zoom Lightbox (v19) ---------- */
