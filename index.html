@@ -1294,6 +1294,33 @@ const NEW_BOOKS = [
   { title: "내가 죽어야 한다면_시와 산문", author: "리파아트 알아리르", translator: "조진영", publisher: "두번째테제", price: 22000, desc: "가자지구에서 이스라엘의 공습으로 마흔넷에 사망한 팔레스타인 작가·교육자의 유고집." }
 ];
 
+/* ---------- v25: 신간도서 목록 기본 서지 (알라딘 2026-12-29 조회 · ISBN·출간일·쪽수·표지) ---------- */
+const NEW_BOOKS_SEED = {
+  "다섯 가지 키워드로 읽는 고대 이스라엘 역사": { isbn: "9791173329418", pubDate: "2026-12-15", pages: 280, cover: "https://image.aladin.co.kr/product/40986/35/cover500/k082132884_1.jpg" },
+  "성도의 서재": { isbn: "9791185248400", pubDate: "2026-11-05", pages: 352, cover: "https://image.aladin.co.kr/product/40607/26/cover500/k002131837_1.jpg" },
+  "교부 시대 기독교 여성들": { isbn: "9791199513075", pubDate: "2026-11-25", pages: 532, cover: "https://image.aladin.co.kr/product/40842/64/cover500/k442132269_2.jpg" },
+  "기도의 원을 그려라": { isbn: "9791190564847", pubDate: "2026-11-10", pages: 368, cover: "https://image.aladin.co.kr/product/40651/93/cover500/k042131146_1.jpg" },
+  "바이블리캡": { isbn: "9791199960060", pubDate: "2026-11-25", pages: 760, cover: "https://image.aladin.co.kr/product/40718/36/cover500/k242131951_1.jpg" },
+  "오직 나답게 산다는 것은": { isbn: "9788984817296", pubDate: "2026-11-30", pages: 224, cover: "https://image.aladin.co.kr/product/40643/34/cover500/8984817295_1.jpg" },
+  "마음 가드닝": { isbn: "9791124843130", pubDate: "2026-11-10", pages: 164, cover: "https://image.aladin.co.kr/product/40726/69/cover500/k962131052_1.jpg" },
+  "기도가 다시 흐르기 시작할 때": { isbn: "9791199584556", pubDate: "2026-11-16", pages: 260, cover: "https://image.aladin.co.kr/product/40676/94/cover500/k602131642_1.jpg" },
+  "하나님께 기도하셨습니까": { isbn: "9791193664193", pubDate: "2026-11-25", pages: 160, cover: "https://image.aladin.co.kr/product/40842/36/cover500/k372132268_1.jpg" },
+  "순종 안에서의 자유": { isbn: "9791122266900", pubDate: "2026-11-25", pages: 200, cover: "https://image.aladin.co.kr/product/40790/82/cover500/k342131653_2.jpg" },
+  "크리스마스 캐럴": { isbn: "9791170404132", pubDate: "2026-11-06", pages: 168, cover: "https://image.aladin.co.kr/product/40732/98/cover500/k922131158_1.jpg" },
+  "누구나 아침에 일어나기 힘든 날이 있다": { isbn: "9788932824277", pubDate: "2026-11-09", pages: 142, cover: "https://image.aladin.co.kr/product/40644/83/cover500/8932824274_1.jpg" },
+  "놀면서 배우는 재미쏙쏙 주기도문": { isbn: "9791193325247", pubDate: "2026-11-18", pages: 232, cover: "https://image.aladin.co.kr/product/40608/35/cover500/k482131930_1.jpg" },
+  "농어촌 기본소득 실험 보고서": { isbn: "9791192455341", pubDate: "2026-11-19", pages: 154, cover: "https://image.aladin.co.kr/product/40655/44/cover500/k472131244_1.jpg" },
+  "영성 수업": { isbn: "9791194216513", pubDate: "2026-11-27", pages: 204, cover: "https://image.aladin.co.kr/product/40823/7/cover500/k472132061_1.jpg" },
+  "생명, 예수를 품다": { isbn: "9791199796621", pubDate: "2026-10-23", pages: 104, cover: "https://image.aladin.co.kr/product/40783/19/cover500/k752131553_1.jpg" },
+  "떠내려가지 않는 신앙": { isbn: "9788970718279", pubDate: "2026-11-24", pages: 528, cover: "https://image.aladin.co.kr/product/40868/62/cover500/8970718273_1.jpg" },
+  "바이블 55: The Kingdom": { isbn: "9791199325692", pubDate: "2026-11-30", pages: 252, cover: "https://image.aladin.co.kr/product/40853/44/cover500/k122132469_1.jpg" },
+  "복음이 걸어온 길": { isbn: "9788958744504", pubDate: "2026-11-25", pages: 256, cover: "https://image.aladin.co.kr/product/40665/37/cover500/8958744502_1.jpg" },
+  "교회가 일하기를 멈출 때": { isbn: "9788932527062", pubDate: "2026-11-25", pages: 256, cover: "https://image.aladin.co.kr/product/40785/89/cover500/8932527067_1.jpg" },
+  "한국의 기독교시온주의": { isbn: "9791176110488", pubDate: "2026-11-12", pages: 312, cover: "https://image.aladin.co.kr/product/40841/52/cover500/k132132165_1.jpg" },
+  "구약의 눈으로 바라본 예수의 복음": { isbn: "9791170833574", pubDate: "2026-11-26", pages: 256, cover: "https://image.aladin.co.kr/product/40816/28/cover500/k052132966_1.jpg" },
+  "애도한다는 것": { isbn: "9791124755167", pubDate: "2026-12-18", pages: 332, cover: "https://image.aladin.co.kr/product/40786/3/cover500/k912131651_2.jpg" },
+  "내가 죽어야 한다면_시와 산문": { isbn: "9791190186599", pubDate: "2026-12-10", pages: 332, cover: "https://image.aladin.co.kr/product/40904/6/cover500/k332132076_1.jpg" },
+};
 /* ---------- v24: 일월구독서회 14권 (엔도 슈사쿠 함께 읽기) ---------- */
 const ILWOL_BOOKS = [
   { title: "엔도 슈사쿠와 기리시탄", author: "권요섭", translator: "", publisher: "엘까미노 (2025)", status: "비치중", library: "지산초록 (일 236.913-ㄱ531ㅇ, 3층) · 세교 (236.913-ㄱ531ㅇ, 신간 2층)" },
@@ -1311,6 +1338,12 @@ const ILWOL_BOOKS = [
   { title: "내가 버린 여자", author: "엔도 슈사쿠", translator: "", publisher: "어문학사 (2007)", status: "평택 미소장", library: "안성 공도 (833.6-엔25ㄴ) · 화성동탄중앙 대출가능 (12-28 조사)" },
   { title: "여자의 일생 제1부 기쿠 이야기", author: "엔도 슈사쿠", translator: "", publisher: "홍성사 (1986, 절판)", status: "평택 미소장", library: "광명시하안 (경기 유일 소장, 12-28 조사)" }
 ];
+
+
+/* ---------- v25: 일월구독서회 중 정보나루 미수록 1권 기본 서지 (알라딘 2026-12-29 조회) ---------- */
+const ILWOL_BOOKS_SEED = {
+  "신의 아이 신들의 아이": { isbn: "9788961840989", pubDate: "2010-04-20", pages: 208, cover: "https://image.aladin.co.kr/product/683/49/cover500/8961840983_1.jpg" }
+};
 
 let state = {
   tab: 'log',
@@ -1909,6 +1942,7 @@ function saveCatalogMeta() {
 function catalogItems(list) { return list === 'ilwol' ? ILWOL_BOOKS : NEW_BOOKS; }
 function catalogKey(list, title) { return list + '|' + norm(title); }
 function catalogEntry(list, b) { return b ? (catalogMeta[catalogKey(list, b.title)] || null) : null; }
+function catalogSeed(list, title) { const map = list === 'ilwol' ? ILWOL_BOOKS_SEED : NEW_BOOKS_SEED; return (map && map[title]) || null; }
 function catalogD4lKey() { return (localStorage.getItem('lib_d4l_key_v1') || '').trim(); }
 function catalogGeminiKey() { return (localStorage.getItem('lib_gemini_key_v1') || '').trim(); }
 const catalogSleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1926,17 +1960,20 @@ function catalogView(list, idx) {
   if (!b) return null;
   const m = catalogEntry(list, b);
   const ok = (m && m.s === 'ok') ? m : null;
+  const seed = catalogSeed(list, b.title);
   const py = splitPubYear(b.publisher);
   const isIlwol = list === 'ilwol';
+  // 일월구독서회는 정보나루 조회값 우선, 신간도서는 목록 기본 서지(최신 판본) 우선
+  const pick = (apiVal, seedVal) => (isIlwol ? (apiVal || seedVal) : (seedVal || apiVal));
   return {
-    b, m, ok, isIlwol,
+    b, m, ok, seed, isIlwol,
     author: (b.author || '').trim() || (ok && ok.author) || '',
     translator: (b.translator || '').trim() || (ok && ok.translator) || '',
     publisher: py.name || (ok && ok.publisher) || '',
-    pubDate: (ok && ok.pubDate) || py.year || '',
-    isbn: (ok && ok.isbn) || '',
-    pages: (ok && ok.pages) || 0,
-    cover: (ok && ok.cover) || '',
+    pubDate: pick(ok && ok.pubDate, seed && seed.pubDate) || py.year || '',
+    isbn: pick(ok && ok.isbn, seed && seed.isbn) || '',
+    pages: pick(ok && ok.pages, seed && seed.pages) || 0,
+    cover: pick(ok && ok.cover, seed && seed.cover) || '',
     desc: (ok && ok.description) || (isIlwol ? '' : (b.desc || '')) || ''
   };
 }
@@ -2009,6 +2046,7 @@ function renderCatalogBar() {
   const total = items.length;
   let cached = 0, found = 0;
   items.forEach(b => { const e = catalogEntry(list, b); if (e) { cached++; if (e.s === 'ok') found++; } });
+  const noInfo = items.filter(b => { const e = catalogEntry(list, b); return !(e && e.s === 'ok') && !catalogSeed(list, b.title); }).length;
   const hasKey = !!catalogD4lKey();
   if (!hasKey && cached < total) {
     bar.innerHTML = `<div class="new-meta-bar missing">
@@ -2023,8 +2061,10 @@ function renderCatalogBar() {
   }
   let status = '';
   if (cached >= total) {
-    status = `✅ 정보 불러오기 완료 (${cached}/${total})` + (found < total ? ` · 못 찾음 ${total - found}권` : '');
-    if (found < total && !catalogGeminiKey()) status += ' · Gemini 키를 넣으면 더 찾아요';
+    status = `✅ 정보 불러오기 완료 (${cached}/${total})`;
+    if (found < total) status += ` · 책 소개 ${found}권`;
+    if (noInfo > 0) status += ` · 정보 없음 ${noInfo}권`;
+    if (found < total && noInfo > 0 && !catalogGeminiKey()) status += ' · Gemini 키로 더 찾기';
   } else if (catalogProgress.running && catalogProgress.list === list) {
     status = `⏳ 책 정보 자동 불러오는 중… (${cached}/${total})`;
   } else if (catalogQueue.busy) {
@@ -2172,13 +2212,16 @@ window.openNewDetail = function(list, idx) {
     ['ISBN', v.isbn],
     isIlwol ? ['도서관 상태', b.status] : ['정가', b.price ? Number(b.price).toLocaleString('ko-KR') + '원' : '']
   ].filter(r => r[1]);
-  let srcLine = '아직 불러오지 못했어요.';
+  const srcParts = [];
+  if (v.seed) srcParts.push('목록 기본 서지 (알라딘 2026-12-29 조회)');
   if (v.ok) {
-    srcLine = (v.ok.src === 'gemini' ? 'Gemini 웹 검색' : '도서관 정보나루 Open API');
-    if (v.ok.publisher && v.publisher && norm(v.ok.publisher) !== norm(v.publisher)) srcLine += ' · ' + v.ok.publisher + ' 판본 기준';
-  } else if (v.m && v.m.msg) {
-    srcLine = '찾지 못했어요 (' + v.m.msg + ')';
+    let apiLine = (v.ok.src === 'gemini' ? 'Gemini 웹 검색' : '도서관 정보나루 Open API');
+    if (!v.seed && v.ok.publisher && v.publisher && norm(v.ok.publisher) !== norm(v.publisher)) apiLine += ' · ' + v.ok.publisher + ' 판본 기준';
+    srcParts.push(apiLine);
   }
+  const srcLine = srcParts.length
+    ? srcParts.join(' + ')
+    : (v.m && v.m.msg ? '찾지 못했어요 (' + v.m.msg + ')' : '아직 불러오지 못했어요.');
   body.innerHTML = `
     <div class="modal-head">
       <h3 class="modal-title">📖 ${esc(b.title)}</h3>
