@@ -506,6 +506,35 @@
   .new-add-btn { min-height: 34px; padding: 6px 12px; }
   .new-add-btn.added { background: var(--green-soft); color: var(--green); border-color: var(--green); opacity: 1; cursor: default; }
 
+  /* v25: 신간도서·일월구독서회 책 정보 자동 로드 */
+  #newMetaBar:empty { display: none; }
+  .new-meta-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+  .new-meta-bar .meta-status { flex: 1 1 auto; min-width: 0; font-weight: 600; line-height: 1.4; }
+  .new-meta-bar .btn.sm { min-height: 30px; padding: 4px 9px; font-size: 11.5px; white-space: nowrap; }
+  .new-meta-bar.missing { flex-direction: column; align-items: stretch; background: var(--amber-soft); border: 1px solid var(--amber); border-radius: 10px; padding: 8px 10px; color: var(--ink); }
+  .meta-key-row { display: flex; gap: 6px; }
+  .meta-key-row .input { min-width: 0; padding: 6px 8px; font-size: 12px; }
+  .new-card { cursor: pointer; }
+  .new-card-main { display: flex; gap: 10px; align-items: flex-start; }
+  .new-cover { width: 64px; height: 92px; flex: 0 0 auto; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 10.5px; color: var(--ink-3); text-align: center; line-height: 1.3; }
+  .new-cover.has-img { cursor: zoom-in; background: #fff; }
+  .new-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .new-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .new-info-line { font-size: 11px; color: var(--ink-3); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+  .new-desc.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .new-more { align-self: flex-start; background: none; border: none; padding: 2px 0; min-height: 28px; font-size: 11.5px; font-weight: 700; color: var(--accent); cursor: pointer; }
+  .new-detail-top { display: flex; gap: 12px; align-items: flex-start; }
+  .new-detail-cover { width: 104px; height: 150px; flex: 0 0 auto; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--ink-3); }
+  .new-detail-cover.has-img { cursor: zoom-in; background: #fff; }
+  .new-detail-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .new-detail-rows { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .new-detail-row { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.4; }
+  .new-detail-row .k { flex: 0 0 56px; color: var(--ink-3); font-weight: 600; }
+  .new-detail-row .v { flex: 1 1 auto; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+  .new-detail-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 4px; }
+  .new-detail-box .k { font-size: 11.5px; font-weight: 700; color: var(--ink-3); }
+  .new-detail-box .v { font-size: 13px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+
   /* Cover Grid View */
   .cover-grid {
     display: grid;
@@ -981,7 +1010,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v24</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v25</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -1121,6 +1150,7 @@
           <button class="seg-btn active" data-sub="new" type="button">신간도서 (24)</button>
           <button class="seg-btn" data-sub="ilwol" type="button">일월구독서회 (14)</button>
         </div>
+        <div id="newMetaBar"></div>
         <div id="newSourceRow"></div>
         <div class="search-row">
           <input id="newSearch" class="input" type="search" placeholder="신간 검색 (제목·저자·역자·출판사·소개, 띄어쓰기 무시)" style="min-width:0;">
@@ -1848,91 +1878,402 @@ window.restoreBook = function(id) {
   renderChallengeTab();
 };
 
-/* ---------- TAB 4: 신간도서 · 일월구독서회 (v24) ---------- */
+/* ---------- TAB 4: 신간도서 · 일월구독서회 (v24 → v25 책 정보 자동 로드) ---------- */
 function isTitleInOwned(title) {
   const nt = norm(title);
   return state.owned.some(b => norm(b.title) === nt);
 }
 
+/* ---------- v25: 신간도서·일월구독서회 책 정보 자동 로드 ---------- */
+const CATALOG_META_KEY = 'lib_catalog_meta_v1';
+let catalogMeta = {};
+let catalogProgress = { list: null, total: 0, done: 0, running: false };
+let catalogQueue = { busy: false, list: null, pendingList: null };
+let catalogRunId = 0;
+let catalogGeminiFails = 0;
+let catalogGeminiBlocked = false;
+
+function loadCatalogMeta() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CATALOG_META_KEY) || '{}');
+    catalogMeta = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  } catch (e) { catalogMeta = {}; }
+  Object.keys(catalogMeta).forEach(k => {
+    if (!catalogMeta[k] || typeof catalogMeta[k] !== 'object') delete catalogMeta[k];
+  });
+}
+function saveCatalogMeta() {
+  try { localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMeta)); }
+  catch (e) { toast('책 정보 저장 공간이 부족해요.'); }
+}
+function catalogItems(list) { return list === 'ilwol' ? ILWOL_BOOKS : NEW_BOOKS; }
+function catalogKey(list, title) { return list + '|' + norm(title); }
+function catalogEntry(list, b) { return b ? (catalogMeta[catalogKey(list, b.title)] || null) : null; }
+function catalogD4lKey() { return (localStorage.getItem('lib_d4l_key_v1') || '').trim(); }
+function catalogGeminiKey() { return (localStorage.getItem('lib_gemini_key_v1') || '').trim(); }
+const catalogSleep = ms => new Promise(r => setTimeout(r, ms));
+
+function splitPubYear(p) {
+  const s = String(p || '').trim();
+  const m = s.match(/^(.*?)\s*\((\d{4})[^)]*\)\s*$/);
+  return m ? { name: m[1].trim(), year: m[2] } : { name: s, year: '' };
+}
+
+// 카드·상세에서 쓰는 합쳐진 책 정보 (목록 내장값 우선 + 자동으로 불러온 서지 정보 보강)
+function catalogView(list, idx) {
+  const arr = catalogItems(list);
+  const b = arr[idx];
+  if (!b) return null;
+  const m = catalogEntry(list, b);
+  const ok = (m && m.s === 'ok') ? m : null;
+  const py = splitPubYear(b.publisher);
+  const isIlwol = list === 'ilwol';
+  return {
+    b, m, ok, isIlwol,
+    author: (b.author || '').trim() || (ok && ok.author) || '',
+    translator: (b.translator || '').trim() || (ok && ok.translator) || '',
+    publisher: py.name || (ok && ok.publisher) || '',
+    pubDate: (ok && ok.pubDate) || py.year || '',
+    isbn: (ok && ok.isbn) || '',
+    pages: (ok && ok.pages) || 0,
+    cover: (ok && ok.cover) || '',
+    desc: (ok && ok.description) || (isIlwol ? '' : (b.desc || '')) || ''
+  };
+}
+
+// 검색어로 쓸 제목 (괄호 주석·부제(_ 이하) 제거)
+function catalogSearchTitle(t) {
+  return String(t || '')
+    .replace(/[〈〉<>《》]/g, ' ')
+    .replace(/\s*[\(\[【].*?[\)\]】]\s*/g, ' ')
+    .replace(/_.*$/, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function catalogGeminiLooksRight(wantTitle, wantAuthor, gotTitle, gotAuthor) {
+  const ts = titleSimilarity(matchTitleNorm(wantTitle), matchTitleNorm(gotTitle || ''));
+  if (gotTitle && ts < 0.7) return false;
+  if (wantAuthor && gotAuthor && authorSimilarity(wantAuthor, gotAuthor) < 0.5) return false;
+  return true;
+}
+
+// 한 권 조회: 도서관 정보나루(제목+저자 스마트 매칭) → 없으면 Gemini 웹 검색 폴백(키 있을 때)
+async function lookupCatalogMeta(list, b) {
+  const titleQ = catalogSearchTitle(b.title);
+  const authorQ = b.author || '';
+  const diag = [];
+  let res = null, src = '';
+  if (catalogD4lKey()) {
+    try {
+      res = await queryData4LibraryBooks(titleQ, authorQ, '', diag, { publisher: b.publisher || '', translator: b.translator || '' });
+      if (res) src = 'd4l';
+    } catch (e) { diag.push('정보나루:err'); }
+  }
+  const d4lThin = !res || (!res.cover && !res.description && !res.isbn && !res.pages);
+  if (d4lThin && !catalogGeminiBlocked && catalogGeminiKey()) {
+    let gm = null;
+    try { gm = await queryGeminiBookSearch(titleQ, authorQ, '', diag); } catch (e) { diag.push('Gemini:err'); }
+    if (gm) {
+      catalogGeminiFails = 0;
+      if (catalogGeminiLooksRight(titleQ, authorQ, gm.title, gm.author) && (gm.cover || gm.isbn || gm.description || gm.pages)) {
+        res = gm; src = 'gemini';
+      }
+    } else {
+      catalogGeminiFails++;
+      if (catalogGeminiFails >= 2) catalogGeminiBlocked = true;
+    }
+  }
+  if (!res || (!res.cover && !res.isbn && !res.description && !res.pages && !res.publisher)) {
+    return { s: 'none', src: '', msg: diag.slice(0, 3).join(' · '), ts: Date.now() };
+  }
+  return {
+    s: 'ok', src,
+    cover: res.cover || '',
+    isbn: res.isbn || '',
+    pubDate: res.pubDate || '',
+    publisher: res.publisher || '',
+    author: res.author || '',
+    translator: res.translator || '',
+    pages: Number(res.pages) || 0,
+    description: res.description || '',
+    ts: Date.now()
+  };
+}
+
+function renderCatalogBar() {
+  const bar = document.getElementById('newMetaBar');
+  if (!bar) return;
+  const list = state.newSub === 'ilwol' ? 'ilwol' : 'new';
+  const items = catalogItems(list);
+  const total = items.length;
+  let cached = 0, found = 0;
+  items.forEach(b => { const e = catalogEntry(list, b); if (e) { cached++; if (e.s === 'ok') found++; } });
+  const hasKey = !!catalogD4lKey();
+  if (!hasKey && cached < total) {
+    bar.innerHTML = `<div class="new-meta-bar missing">
+      <div class="meta-status">🔑 도서관 정보나루 API 키를 넣으면 표지·출판일·ISBN·책 소개를 제목으로 자동으로 불러와요. (한 번 넣으면 이 기기에만 저장)</div>
+      <div class="meta-key-row">
+        <input id="catalogD4lKey" class="input" type="password" placeholder="도서관 정보나루 authKey 입력" value="">
+        <button type="button" class="btn sm primary" onclick="saveCatalogD4lKey()">키 저장</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--ink-2);">키는 앱의 <b>📊 구글 시트</b> 창이나 <b>📷 책장사진</b> 창에서도 넣을 수 있어요.</div>
+    </div>`;
+    return;
+  }
+  let status = '';
+  if (cached >= total) {
+    status = `✅ 정보 불러오기 완료 (${cached}/${total})` + (found < total ? ` · 못 찾음 ${total - found}권` : '');
+    if (found < total && !catalogGeminiKey()) status += ' · Gemini 키를 넣으면 더 찾아요';
+  } else if (catalogProgress.running && catalogProgress.list === list) {
+    status = `⏳ 책 정보 자동 불러오는 중… (${cached}/${total})`;
+  } else if (catalogQueue.busy) {
+    status = `⏳ 다른 목록을 불러오는 중… (${cached}/${total})`;
+  } else {
+    status = `⏳ 책 정보를 불러올 준비 중… (${cached}/${total})`;
+  }
+  bar.innerHTML = `<div class="new-meta-bar">
+    <span class="meta-status">${status}</span>
+    <button type="button" class="btn sm" onclick="reloadCatalogMeta()">↻ 전체 다시 불러오기</button>
+  </div>`;
+}
+
+function startCatalogLoad(list) {
+  list = list === 'ilwol' ? 'ilwol' : 'new';
+  if (!catalogD4lKey()) { renderCatalogBar(); return; }
+  if (catalogQueue.busy) {
+    if (catalogQueue.list !== list) catalogQueue.pendingList = list;
+    return;
+  }
+  const items = catalogItems(list);
+  const todo = items.map((b, i) => ({ b, i })).filter(({ b }) => !catalogEntry(list, b));
+  if (!todo.length) { renderCatalogBar(); return; }
+  const runId = ++catalogRunId;
+  catalogGeminiFails = 0;
+  catalogGeminiBlocked = false;
+  catalogQueue = { busy: true, list, pendingList: null };
+  catalogProgress = { list, total: todo.length, done: 0, running: true };
+  renderCatalogBar();
+  (async () => {
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < todo.length) {
+        if (runId !== catalogRunId) return;
+        const it = todo[cursor++];
+        let meta;
+        try { meta = await lookupCatalogMeta(list, it.b); }
+        catch (e) { meta = { s: 'none', src: '', msg: 'err', ts: Date.now() }; }
+        if (runId !== catalogRunId) return;
+        catalogMeta[catalogKey(list, it.b.title)] = meta;
+        saveCatalogMeta();
+        if (catalogProgress.list === list) catalogProgress.done++;
+        if (state.tab === 'new' && state.newSub === list) renderNewTab();
+        await catalogSleep(220);
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    if (runId !== catalogRunId) return;
+    const next = catalogQueue.pendingList || catalogQueue.list;
+    catalogQueue = { busy: false, list: null, pendingList: null };
+    catalogProgress = { list: null, total: 0, done: 0, running: false };
+    if (state.tab === 'new') renderNewTab();
+    if (next && next !== list) startCatalogLoad(next);
+  })();
+}
+
+window.reloadCatalogMeta = function() {
+  const list = state.newSub === 'ilwol' ? 'ilwol' : 'new';
+  if (!catalogD4lKey()) { toast('도서관 정보나루 API 키를 먼저 넣어 주세요.'); renderNewTab(); return; }
+  catalogItems(list).forEach(b => { delete catalogMeta[catalogKey(list, b.title)]; });
+  saveCatalogMeta();
+  catalogRunId++;
+  catalogQueue = { busy: false, list: null, pendingList: null };
+  catalogProgress = { list: null, total: 0, done: 0, running: false };
+  renderNewTab();
+  startCatalogLoad(list);
+  toast('책 정보를 처음부터 다시 불러와요.');
+};
+
+window.saveCatalogD4lKey = function() {
+  const el = document.getElementById('catalogD4lKey');
+  const k = (el ? el.value : '').trim();
+  if (!k) { toast('도서관 정보나루 API 키를 입력해 주세요.'); return; }
+  saveD4lKey('catalogD4lKey');
+  renderNewTab();
+  startCatalogLoad(state.newSub);
+};
+
+function newCardHtml(list, idx) {
+  const v = catalogView(list, idx);
+  if (!v) return '';
+  const b = v.b;
+  const added = isTitleInOwned(b.title);
+  const cover = v.cover
+    ? `<img src="${esc(v.cover)}" alt="${esc(b.title)} 표지" loading="lazy" onerror="this.style.display='none'">`
+    : `<span>${v.m ? '표지 없음' : '불러오는 중'}</span>`;
+  const infoBits = [];
+  if (v.pubDate) infoBits.push(esc(v.pubDate));
+  if (v.pages) infoBits.push(v.pages + '쪽');
+  if (v.isbn) infoBits.push('ISBN ' + esc(v.isbn));
+  const metaLine = [v.author, v.translator ? v.translator + ' 옮김' : '', v.publisher].filter(Boolean).map(esc).join(' · ');
+  const desc = String(v.desc || '').replace(/\s+/g, ' ').trim();
+  const longDesc = desc.length > 84;
+  const badge = v.isIlwol
+    ? `<span class="tag ${b.status === '비치중' ? 'done' : (b.status === 'VIP 대출중' ? 'blue' : 'reading')}" style="flex:0 0 auto;">${esc(b.status)}</span>`
+    : `<div class="new-price">${Number(b.price || 0).toLocaleString('ko-KR')}원</div>`;
+  return `<div class="new-card" onclick="openNewDetail('${list}', ${idx})">
+    <div class="new-card-main">
+      <div class="new-cover ${v.cover ? 'has-img' : ''}" onclick="event.stopPropagation(); openNewCover('${list}', ${idx})">${cover}</div>
+      <div class="new-body">
+        <div class="new-card-top">
+          <div class="new-title">${idx + 1}. ${esc(b.title)}</div>
+          ${badge}
+        </div>
+        <div class="new-meta">${metaLine}</div>
+        ${infoBits.length ? `<div class="new-info-line">${infoBits.join(' · ')}</div>` : ''}
+        ${desc ? `<div class="new-desc clamp">${esc(desc)}</div>${longDesc ? `<button type="button" class="new-more" onclick="event.stopPropagation(); toggleNewDesc(this)">더 보기 ▾</button>` : ''}` : ''}
+        ${v.isIlwol ? `<div class="new-desc">📍 ${esc(b.library)}</div>` : ''}
+      </div>
+    </div>
+    <div class="new-card-foot">
+      <button type="button" class="btn sm new-add-btn ${added ? 'added' : 'primary'}" ${added ? 'disabled' : ''} onclick="event.stopPropagation(); addNewBookToOwned('${list}', ${idx})">${added ? '담김 ✓' : '+ 내 서재 담기'}</button>
+    </div>
+  </div>`;
+}
+
+window.toggleNewDesc = function(btn) {
+  const d = btn ? btn.previousElementSibling : null;
+  if (!d) return;
+  const clamped = d.classList.toggle('clamp');
+  btn.textContent = clamped ? '더 보기 ▾' : '접기 ▴';
+};
+
+window.openNewCover = function(list, idx) {
+  const v = catalogView(list, idx);
+  if (v && v.cover) openCoverLightbox(v.cover, v.b.title);
+};
+
+window.openNewDetail = function(list, idx) {
+  const v = catalogView(list, idx);
+  if (!v) return;
+  const b = v.b;
+  const listId = list === 'ilwol' ? 'ilwol' : 'new';
+  const body = document.getElementById('detailModalBody');
+  if (!body) return;
+  const isIlwol = listId === 'ilwol';
+  const added = isTitleInOwned(b.title);
+  const desc = String(v.desc || '').trim();
+  const rows = [
+    ['저자', v.author],
+    ['역자', v.translator],
+    ['출판사', v.publisher],
+    ['발행일', v.pubDate],
+    ['쪽수', v.pages ? v.pages + '쪽' : ''],
+    ['ISBN', v.isbn],
+    isIlwol ? ['도서관 상태', b.status] : ['정가', b.price ? Number(b.price).toLocaleString('ko-KR') + '원' : '']
+  ].filter(r => r[1]);
+  let srcLine = '아직 불러오지 못했어요.';
+  if (v.ok) {
+    srcLine = (v.ok.src === 'gemini' ? 'Gemini 웹 검색' : '도서관 정보나루 Open API');
+    if (v.ok.publisher && v.publisher && norm(v.ok.publisher) !== norm(v.publisher)) srcLine += ' · ' + v.ok.publisher + ' 판본 기준';
+  } else if (v.m && v.m.msg) {
+    srcLine = '찾지 못했어요 (' + v.m.msg + ')';
+  }
+  body.innerHTML = `
+    <div class="modal-head">
+      <h3 class="modal-title">📖 ${esc(b.title)}</h3>
+      <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
+    </div>
+    <div class="new-detail-top">
+      <div class="new-detail-cover ${v.cover ? 'has-img' : ''}" ${v.cover ? `onclick="openNewCover('${listId}', ${idx})"` : ''}>${v.cover ? `<img src="${esc(v.cover)}" alt="${esc(b.title)} 표지">` : (v.m ? '표지 없음' : '불러오는 중')}</div>
+      <div class="new-detail-rows">
+        ${rows.map(([k, val]) => `<div class="new-detail-row"><span class="k">${esc(k)}</span><span class="v">${esc(val)}</span></div>`).join('')}
+      </div>
+    </div>
+    ${isIlwol ? `<div class="new-detail-box"><div class="k">📍 평택시립도서관 소장 현황 (2026-12-29 기준)</div><div class="v">${esc(b.library)}</div></div>` : ''}
+    <div class="new-detail-box">
+      <div class="k">책 소개</div>
+      <div class="v">${desc ? esc(desc).replace(/\n/g, '<br>') : `<span style="color:var(--ink-3);">${v.m ? '책 소개가 아직 없어요.' : '책 소개를 불러오는 중이에요.'}</span>`}</div>
+    </div>
+    <div class="new-detail-box">
+      <div class="k">서지 정보 출처</div>
+      <div class="v" style="font-size:12px;color:var(--ink-2);">${esc(srcLine)}</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;">
+      <span style="font-size:12px;color:var(--ink-3);">${added ? '내 서재에 담김 ✓' : ''}</span>
+      <button type="button" class="btn sm new-add-btn ${added ? 'added' : 'primary'}" ${added ? 'disabled' : ''} onclick="addNewBookToOwned('${listId}', ${idx}); openNewDetail('${listId}', ${idx});">${added ? '담김 ✓' : '+ 내 서재 담기'}</button>
+    </div>
+  `;
+  document.getElementById('detailModal').classList.add('open');
+};
+
 function renderNewTab() {
-  const isIlwol = state.newSub === 'ilwol';
+  const listId = state.newSub === 'ilwol' ? 'ilwol' : 'new';
+  const isIlwol = listId === 'ilwol';
   document.querySelectorAll('#newSubGroup .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.newSub));
   const q = norm(state.newQuery);
   const srcRow = document.getElementById('newSourceRow');
   const searchEl = document.getElementById('newSearch');
   const cont = document.getElementById('newContainer');
   if (!srcRow || !cont) return;
+  renderCatalogBar();
+  const arr = catalogItems(listId);
+  const hay = (b, i) => {
+    const v = catalogView(listId, i);
+    return norm([b.title, b.author, b.translator || '', b.publisher || '', b.desc || '', b.status || '', b.library || '', v ? [v.publisher, v.pubDate, v.isbn, v.desc].join(' ') : ''].join(' '));
+  };
+  const items = arr.map((b, i) => ({ b, i })).filter(({ b, i }) => !q || hay(b, i).includes(q));
   if (isIlwol) {
     searchEl.placeholder = '일월구독서회 검색 (제목·저자·출판사·소장처, 띄어쓰기 무시)';
-    const items = ILWOL_BOOKS.map((b, i) => ({ b, i })).filter(({ b }) =>
-      !q || norm(b.title + b.author + (b.translator || '') + b.publisher + b.status + b.library).includes(q)
-    );
     srcRow.innerHTML = `<div class="new-source-line">
       <span class="new-source-text">일월구독서회 · 엔도 슈사쿠 함께 읽기 <b>${ILWOL_BOOKS.length}권</b> · 매월 첫째 월요일 21:00${q ? ` · 검색 ${items.length}권` : ''}</span>
       <span class="brand-sub">평택시립도서관 소장 현황 · 2026-12-29 기준</span>
     </div>`;
-    if (!items.length) { cont.innerHTML = `<div class="card empty-state">검색 결과가 없어요.</div>`; return; }
-    cont.innerHTML = `<div class="book-list">${items.map(({ b, i }) => {
-      const added = isTitleInOwned(b.title);
-      const stCls = b.status === '비치중' ? 'done' : (b.status === 'VIP 대출중' ? 'blue' : 'reading');
-      return `<div class="new-card">
-        <div class="new-card-top">
-          <div class="new-title">${i + 1}. ${esc(b.title)}</div>
-          <span class="tag ${stCls}" style="flex:0 0 auto;">${esc(b.status)}</span>
-        </div>
-        <div class="new-meta">${esc(b.author)}${b.translator ? ' · ' + esc(b.translator) + ' 옮김' : ''} · ${esc(b.publisher)}</div>
-        <div class="new-desc">📍 ${esc(b.library)}</div>
-        <div class="new-card-foot">
-          <button type="button" class="btn sm new-add-btn ${added ? 'added' : 'primary'}" ${added ? 'disabled' : ''} onclick="addNewBookToOwned('ilwol', ${i})">${added ? '담김 ✓' : '+ 내 서재 담기'}</button>
-        </div>
-      </div>`;
-    }).join('')}</div>`;
-    return;
-  }
-  searchEl.placeholder = '신간 검색 (제목·저자·역자·출판사·소개, 띄어쓰기 무시)';
-  const items = NEW_BOOKS.map((b, i) => ({ b, i })).filter(({ b }) =>
-    !q || norm(b.title + b.author + (b.translator || '') + b.publisher + b.desc).includes(q)
-  );
-  srcRow.innerHTML = `<div class="new-source-line">
-    <a class="new-source-link" href="https://www.goscon.co.kr/news/articleView.html?idxno=42292" target="_blank" rel="noopener">복음과상황 434호 새 책 맛보기 · 2026-12-28 ↗</a>
-    <span class="brand-sub">총 <b>${NEW_BOOKS.length}권</b>${q ? ` · 검색 ${items.length}권` : ''}</span>
-  </div>`;
-  if (!items.length) { cont.innerHTML = `<div class="card empty-state">검색 결과가 없어요.</div>`; return; }
-  cont.innerHTML = `<div class="book-list">${items.map(({ b, i }) => {
-    const added = isTitleInOwned(b.title);
-    return `<div class="new-card">
-      <div class="new-card-top">
-        <div class="new-title">${i + 1}. ${esc(b.title)}</div>
-        <div class="new-price">${Number(b.price).toLocaleString('ko-KR')}원</div>
-      </div>
-      <div class="new-meta">${esc(b.author)}${b.translator ? ' · ' + esc(b.translator) + ' 옮김' : ''} · ${esc(b.publisher)}</div>
-      <div class="new-desc">${esc(b.desc)}</div>
-      <div class="new-card-foot">
-        <button type="button" class="btn sm new-add-btn ${added ? 'added' : 'primary'}" ${added ? 'disabled' : ''} onclick="addNewBookToOwned('new', ${i})">${added ? '담김 ✓' : '+ 내 서재 담기'}</button>
-      </div>
+  } else {
+    searchEl.placeholder = '신간 검색 (제목·저자·역자·출판사·소개, 띄어쓰기 무시)';
+    srcRow.innerHTML = `<div class="new-source-line">
+      <a class="new-source-link" href="https://www.goscon.co.kr/news/articleView.html?idxno=42292" target="_blank" rel="noopener">복음과상황 434호 새 책 맛보기 · 2026-12-28 ↗</a>
+      <span class="brand-sub">총 <b>${NEW_BOOKS.length}권</b>${q ? ` · 검색 ${items.length}권` : ''}</span>
     </div>`;
-  }).join('')}</div>`;
+  }
+  if (!items.length) {
+    cont.innerHTML = `<div class="card empty-state">검색 결과가 없어요.</div>`;
+  } else {
+    cont.innerHTML = `<div class="book-list">${items.map(({ i }) => newCardHtml(listId, i)).join('')}</div>`;
+  }
+  if (state.tab === 'new') startCatalogLoad(listId);
 }
 
 window.addNewBookToOwned = function(src, idx) {
-  const list = src === 'ilwol' ? ILWOL_BOOKS : NEW_BOOKS;
+  const listId = src === 'ilwol' ? 'ilwol' : 'new';
+  const list = catalogItems(listId);
   const b = list[Number(idx)];
   if (!b) return;
   if (isTitleInOwned(b.title)) { toast('이미 내 서재에 담겨 있어요.'); renderNewTab(); return; }
+  const v = catalogView(listId, idx);
+  const ok = v.ok;
+  const isIlwol = listId === 'ilwol';
   const color = COLORS[(state.owned.length + state.logs.length) % COLORS.length];
-  const isIlwol = src === 'ilwol';
+  let description = ok && ok.description ? ok.description : '';
+  if (isIlwol) {
+    const note = '일월구독서회 공동 도서 (엔도 슈사쿠 함께 읽기)\n평택시립도서관 소장 현황(2026-12-29): ' + b.library + ' [' + b.status + ']';
+    description = description ? description + '\n\n' + note : note;
+  } else if (!description) {
+    description = b.desc || '';
+  }
+  const newId = 'b_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
   state.owned.unshift({
-    id: 'b_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    id: newId,
     title: b.title,
-    author: b.author,
-    translator: b.translator || '',
-    publisher: b.publisher || '',
-    description: isIlwol
-      ? '일월구독서회 공동 도서 (엔도 슈사쿠 함께 읽기)\n평택시립도서관 소장 현황(2026-12-29): ' + b.library + ' [' + b.status + ']'
-      : (b.desc || ''),
+    author: v.author,
+    translator: v.translator,
+    publisher: v.publisher,
+    pubDate: v.pubDate || '',
+    isbn: v.isbn || '',
+    description,
     genre: '일반',
     format: '종이책',
-    pages: 220,
+    pages: v.pages || 220,
     heightMm: 200,
     color,
     shelf: 'mine',
@@ -1940,9 +2281,25 @@ window.addNewBookToOwned = function(src, idx) {
     price: b.price || null,
     recommendReason: isIlwol ? '일월구독서회 · 엔도 슈사쿠 함께 읽기 도서' : '복음과상황 434호 새 책 맛보기 (2026-12-28)'
   });
+  if (v.cover) {
+    if (!state.images[newId]) state.images[newId] = {};
+    state.images[newId].cover = v.cover;
+    saveImages();
+  }
   saveOwned();
   renderAll();
   toast('「' + b.title + '」 내 서재에 담았어요.');
+};
+
+window.openCoverLightbox = function(src, title) {
+  if (!src) return;
+  const modal = document.getElementById('imgZoomModal');
+  const target = document.getElementById('imgZoomTarget');
+  const lbl = document.getElementById('imgZoomTitle');
+  if (!modal || !target) return;
+  target.src = src;
+  if (lbl) lbl.textContent = '표지 확대' + (title ? ' · ' + title : '');
+  modal.classList.add('open');
 };
 
 /* ---------- MODALS ---------- */
@@ -3300,7 +3657,105 @@ function cleanAuthorQuery(s) {
   return (sp.author || String(s || '')).split(/\s*[,;/]\s*/)[0].trim();
 }
 
-async function queryData4LibraryBooks(title, author, isbn, diag) {
+/* ---------- v25: 제목·저자 스마트 매칭 (정보나루 후보 중 가장 맞는 판본 고르기) ---------- */
+function matchTitleNorm(t) {
+  return String(t || '')
+    .replace(/[〈〉<>《》「」『』\[\](){}【】]/g, ' ')
+    .replace(/(반양장|양장본|양장|개정판|증보판|전면개정판|합본판?|세트)/g, ' ')
+    .replace(/[^0-9a-zA-Z가-힣]/g, '')
+    .toLowerCase();
+}
+function diceCoeff(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const map = new Map();
+  for (let i = 0; i < a.length - 1; i++) { const g = a.slice(i, i + 2); map.set(g, (map.get(g) || 0) + 1); }
+  let hit = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    const g = b.slice(i, i + 2);
+    const c = map.get(g) || 0;
+    if (c > 0) { hit++; map.set(g, c - 1); }
+  }
+  return (2 * hit) / (a.length - 1 + b.length - 1);
+}
+function titleSimilarity(want, got) {
+  if (!want || !got) return 0;
+  if (want === got) return 1;
+  if (got.includes(want)) return 0.85 + 0.15 * (want.length / got.length);
+  if (want.includes(got)) return 0.55 + 0.45 * (got.length / want.length);
+  return diceCoeff(want, got);
+}
+function authorSimilarity(ourAuthor, docAuthors) {
+  let s = String(ourAuthor || '');
+  s = s.replace(/\([^)]*\)/g, ' ');
+  s = s.replace(/외\s*\d+\s*인/g, ' ');
+  s = s.replace(/(지은이|지음|엮은이|엮음|편저|저자|글쓴이)/g, ' ');
+  const parts = s.split(/[·,;/、]+/).map(x => x.trim()).filter(Boolean);
+  const dn = String(docAuthors || '').replace(/\s+/g, '').toLowerCase();
+  let hit = 0, n = 0;
+  parts.forEach(p => {
+    const flat = p.replace(/\s+/g, '').toLowerCase();
+    if (flat.length < 2) return;
+    n++;
+    if (dn.includes(flat)) { hit++; return; }
+    const words = p.split(/\s+/).filter(w => w.length >= 2).map(w => w.toLowerCase());
+    if (words.length >= 2) {
+      const matched = words.filter(w => dn.includes(w));
+      if (matched.length >= 2 || (matched.length >= 1 && matched.some(w => w.length >= 4))) hit++;
+    }
+  });
+  if (!n) return 0.5;
+  return hit / n;
+}
+function publisherMatches(docPublisher, ourPublisher) {
+  const dp = String(docPublisher || '').replace(/\s+/g, '').toLowerCase();
+  if (!dp) return false;
+  const parts = String(ourPublisher || '').replace(/\([^)]*\)/g, ' ').split(/[\/·,]+/).map(x => x.replace(/\s+/g, '').toLowerCase()).filter(Boolean);
+  return parts.some(h => h && (dp.includes(h) || h.includes(dp)));
+}
+function translatorMatches(docAuthors, ourTranslator) {
+  const dn = String(docAuthors || '').replace(/\s+/g, '').toLowerCase();
+  if (!dn || !ourTranslator) return false;
+  const parts = String(ourTranslator || '').replace(/\([^)]*\)/g, ' ').replace(/(옮긴이|옮김|역자|번역)/g, ' ').split(/[·,;/]+/).map(x => x.replace(/\s+/g, '').toLowerCase()).filter(x => x.length >= 2);
+  return parts.some(t => dn.includes(t));
+}
+function pickBestD4LDoc(docs, title, author, publisher, translator) {
+  if (!docs || !docs.length) return null;
+  const wantT = matchTitleNorm(title);
+  const hasAuthor = String(author || '').trim().length >= 2;
+  let best = null;
+  docs.forEach(doc => {
+    const ts = titleSimilarity(wantT, matchTitleNorm(doc.bookname));
+    const as = authorSimilarity(author, doc.authors);
+    const pubOk = publisherMatches(doc.publisher, publisher);
+    const trOk = translatorMatches(doc.authors, translator);
+    const loan = Math.min(1, (Number(doc.loan_count) || 0) / 10000);
+    const score = ts * 0.58 + as * 0.27 + (pubOk ? 0.09 : 0) + (trOk ? 0.06 : 0) + loan * 0.005;
+    if (!best || score > best.score) best = { doc, ts, as, score };
+  });
+  if (!best) return null;
+  if (best.ts < 0.72) return null;
+  if (hasAuthor && best.as < 0.5) return null;
+  return best.doc;
+}
+
+async function fetchOpenLibraryPages(isbn) {
+  const clean = normalizeIsbn13(isbn);
+  if (!clean) return 0;
+  try {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
+    const r = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${clean}&format=json&jscmd=data`, ctrl ? { signal: ctrl.signal } : undefined);
+    if (timer) clearTimeout(timer);
+    if (!r.ok) return 0;
+    const d = await r.json();
+    const pages = Number(d && d[`ISBN:${clean}`] && d[`ISBN:${clean}`].number_of_pages) || 0;
+    return pages > 0 && pages < 5000 ? pages : 0;
+  } catch (e) { return 0; }
+}
+
+async function queryData4LibraryBooks(title, author, isbn, diag, hints) {
   const key = (localStorage.getItem('lib_d4l_key_v1') || '').trim();
   if (!key) {
     if (diag) diag.push('정보나루키없음');
@@ -3310,7 +3765,7 @@ async function queryData4LibraryBooks(title, author, isbn, diag) {
   const cleanAuth = cleanAuthorQuery(author);
   try {
     const fetchD4L = async (useAuth) => {
-      const params = new URLSearchParams({ authKey: key, format: 'json', pageNo: '1', pageSize: '8' });
+      const params = new URLSearchParams({ authKey: key, format: 'json', pageNo: '1', pageSize: '10' });
       if (cleanIsbn) params.set('isbn13', cleanIsbn);
       else {
         if (title) params.set('title', title);
@@ -3344,11 +3799,17 @@ async function queryData4LibraryBooks(title, author, isbn, diag) {
       if (diag) diag.push('정보나루:0건');
       return null;
     }
-    const picked = docs.find(x => x.bookImageURL) || docs[0];
+    let picked = null;
+    if (cleanIsbn) picked = docs.find(x => normalizeIsbn13(x.isbn13) === cleanIsbn) || docs[0];
+    else picked = pickBestD4LDoc(docs, title, author, (hints && hints.publisher) || '', (hints && hints.translator) || '');
+    if (!picked) {
+      if (diag) diag.push('정보나루:일치없음');
+      return null;
+    }
     const isbn13 = normalizeIsbn13(picked.isbn13 || cleanIsbn);
     let cover = isbn13 ? await tryKyoboCoverByIsbn(isbn13) : '';
     if (!cover && picked.bookImageURL) cover = normalizeCoverUrl(picked.bookImageURL);
-    let description = '';
+    let description = '', pubDate = '';
     if (isbn13) {
       try {
         const dr = await fetch(`https://data4library.kr/api/srchDtlList?authKey=${encodeURIComponent(key)}&isbn13=${encodeURIComponent(isbn13)}&format=json`);
@@ -3356,9 +3817,11 @@ async function queryData4LibraryBooks(title, author, isbn, diag) {
           const dd = await dr.json();
           const detail = dd.response?.detail?.[0]?.book || {};
           if (detail.description) description = String(detail.description).trim();
+          if (detail.publication_date) pubDate = String(detail.publication_date).trim();
         }
       } catch (e) {}
     }
+    const pages = isbn13 ? await fetchOpenLibraryPages(isbn13) : 0;
     // 저자·역자 분리 파싱 (예: "지은이: A ; 옮긴이: B", "A (지은이), B (옮긴이)", "A [지음] ; B 옮김")
     const sp = splitAuthorTranslator(picked.authors || '');
     return {
@@ -3367,9 +3830,9 @@ async function queryData4LibraryBooks(title, author, isbn, diag) {
       author: sp.author || String(picked.authors || '').trim(),
       translator: sp.translator,
       publisher: String(picked.publisher || '').trim(),
-      pubDate: String(picked.publication_year || '').trim(),
+      pubDate: pubDate || String(picked.publication_year || '').trim(),
       isbn: isbn13,
-      pages: 0,
+      pages,
       description,
       authorBio: ''
     };
@@ -4234,6 +4697,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 loadState();
+loadCatalogMeta();
 renderAll();
 </script>
 </body>
