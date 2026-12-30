@@ -2165,9 +2165,9 @@ function renderCatalogBar() {
     bar.innerHTML = `<div class="new-meta-bar"><span class="meta-status">📅 복 있는 사람 2027년 출간 예정 ${BOKJIP_2027_BOOKS.length}종 · 아직 출간 전이라 표지·쪽수·정가는 출간 후에 채워져요.</span></div>`;
     return;
   }
-  // v26: 대출중 목록(평택시립도서관 2026-12-29 간편조회) — 정보나루 자동 조회 없음
+  // v26: 대출중 목록(평택시립도서관 2026-12-29 간편조회) — 정보나루 자동 조회 없음, 기준 배지는 아래 목록 상단에 표시
   if (state.newSub === 'loans') {
-    bar.innerHTML = `<div class="new-meta-bar"><span class="meta-status"><span class="basis-badge">${fmtDotDate(LOAN_BASIS_DATE)} 기준</span> 평택시립도서관 대출현황 ${LOAN_BOOKS.length}권 · 반납예정일순 · 연체 없음</span></div>`;
+    bar.innerHTML = '';
     return;
   }
   const list = state.newSub === 'ilwol' ? 'ilwol' : 'new';
