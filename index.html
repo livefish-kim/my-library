@@ -497,6 +497,12 @@
   .new-badge-col { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: 0 0 auto; }
   .new-badge-col .tag { font-size: 10.5px; padding: 2px 6px; }
   /* v26: 대출중 목록 */
+  /* v27: 대출중 계정 구분 배지·필터 (VIP / 일반) */
+  .tag.acct-vip { background: var(--blue-soft); color: var(--blue); border-color: var(--blue); }
+  .tag.acct-gen { background: var(--surface-2); color: var(--ink); border-color: var(--ink-3); }
+  #loanAcctGroup { display: none; margin-top: 6px; }
+  #loanAcctGroup.show { display: flex; }
+  #loanAcctGroup .seg-btn { padding: 5px 9px; font-size: 11.5px; }
   .basis-badge { display: inline-block; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 2px 8px; font-size: 11.5px; font-weight: 800; white-space: nowrap; margin-right: 3px; }
   .loan-dates { display: flex; flex-wrap: wrap; gap: 4px 5px; margin-top: 3px; }
   .loan-chip { font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 2px 6px; white-space: nowrap; }
@@ -1026,7 +1032,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v26</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v27</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -1166,7 +1172,12 @@
           <button class="seg-btn active" data-sub="new" type="button">신간도서 (24)</button>
           <button class="seg-btn" data-sub="ilwol" type="button">일월구독서회 (14)</button>
           <button class="seg-btn" data-sub="bokjip" type="button">복집 2027 (30)</button>
-          <button class="seg-btn" data-sub="loans" type="button">대출중 (19)</button>
+          <button class="seg-btn" data-sub="loans" type="button">대출중 (25)</button>
+        </div>
+        <div class="seg-group" id="loanAcctGroup">
+          <button class="seg-btn active" data-acct="all" type="button">전체</button>
+          <button class="seg-btn" data-acct="VIP" type="button">VIP</button>
+          <button class="seg-btn" data-acct="일반" type="button">일반</button>
         </div>
         <div id="newMetaBar"></div>
         <div id="newSourceRow"></div>
@@ -1403,31 +1414,42 @@ const BOKJIP_2027_BOOKS = [
   { title: "만화 기독교 강요", author: "존 칼뱅 원작", translator: "", publisher: "복 있는 사람", category: "그림 고전", note: "존 칼뱅 『기독교 강요』를 만화로", status: "2027 출간예정" }
 ];
 
-/* ---------- v26: 평택시립도서관 대출중 19권 (2026-12-29 간편조회 · 반납예정일순) ---------- */
+/* ---------- v27: 평택시립도서관 대출중 25권 = 비전 VIP 19권 + 일반계정 6권 (2026-12-30 조회 · 반납예정일순) ---------- */
 /* 공개 저장소이므로 이름·회원번호·전화번호·카드번호 등 개인 식별정보는 넣지 않는다. 책 정보만. */
-const LOAN_BASIS_DATE = '2026-12-29';
+/* account: "VIP" = 비전도서관 VIP 간편조회 / "일반" = 평택시립도서관 일반계정 내서재 대출현황 */
+const LOAN_BASIS_DATE = '2026-12-30';
 const LOAN_BOOKS = [
-  // 반납예정 2027-04-02 (14권 · 대출일 2026-12-23)
-  { title: "영혼의 기도", author: "P. T. 포사이스", translator: "이길상", publisher: "복있는사람", pubYear: "2026", callNo: "", isbn: "9791170833468", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "52헤르츠 고래들", author: "마치다 소노코", translator: "전화영", publisher: "직선과곡선", pubYear: "2022", callNo: "", isbn: "9791190187237", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "일의 기쁨과 슬픔", author: "장류진", translator: "", publisher: "창비", pubYear: "2019", callNo: "", isbn: "9788936438036", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "하나님 나라의 스캔들", author: "달라스 윌라드", translator: "노종문", publisher: "복 있는 사람", pubYear: "2025", callNo: "", isbn: "9791170832393", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "아바", author: "이블린 언더힐", translator: "황윤하", publisher: "비아", pubYear: "2026", callNo: "", isbn: "9791199437685", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "해인의 바다", author: "이해인", translator: "", publisher: "가톨릭출판사", pubYear: "2026", callNo: "", isbn: "9788932119878", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "은혜란 무엇인가", author: "김형태", translator: "", publisher: "IVP", pubYear: "2026", callNo: "", isbn: "9788932824031", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "말랑말랑한 힘", author: "함민복", translator: "", publisher: "문학세계사", pubYear: "2022", callNo: "", isbn: "9788970755403", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "선한 사마리아인의 목적지", author: "서진교", translator: "", publisher: "세움북스", pubYear: "2025", callNo: "", isbn: "9791193996560", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "저도 환율은 어렵습니다만", author: "송인창, 성진규", translator: "", publisher: "바틀비", pubYear: "2021", callNo: "", isbn: "9791197092633", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "룻과 함께 아모르 파티", author: "구미정", translator: "", publisher: "비아토르", pubYear: "2026", callNo: "", isbn: "9791194216490", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "의심 후에", author: "A. J. 스워보다", translator: "송동민", publisher: "성서유니온", pubYear: "2026", callNo: "", isbn: "9788932550800", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "유에서 유", author: "오은", translator: "", publisher: "문학과지성사", pubYear: "2016", callNo: "", isbn: "9788932028842", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  { title: "제주 동쪽", author: "한진오", translator: "", publisher: "21세기북스", pubYear: "2021", callNo: "", isbn: "9788950995300", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02" },
-  // 반납예정 2027-04-08 (5권 · 대출일 2026-12-29)
-  { title: "전략적 편지쓰기", author: "엔도 슈사쿠", translator: "천채정", publisher: "쌤앤파커스", pubYear: "2007", callNo: "서고 802.6-ㅇ329ㅈ", isbn: "9788992647045", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08" },
-  { title: "〈침묵〉의 소리", author: "엔도 슈사쿠", translator: "김승철", publisher: "동연", pubYear: "2016", callNo: "834-ㅇ329ㅊ", isbn: "9788964473252", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08" },
-  { title: "엔도 슈사쿠 단편 선집", author: "엔도 슈사쿠", translator: "이평춘", publisher: "어문학사", pubYear: "2015", callNo: "830.81-ㅇ329ㅇ", isbn: "9788961843744", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08" },
-  { title: "엔도 슈사쿠의 문학 강의", author: "엔도 슈사쿠", translator: "송태욱", publisher: "포이에마", pubYear: "2018", callNo: "834-ㅅ654ㅇ", isbn: "9791158090807", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08" },
-  { title: "의젓한 사람들", author: "김지수", translator: "", publisher: "양양하다", pubYear: "2025", callNo: "818-ㄱ938아", isbn: "9791199219502", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08" }
+  // ── 일반 · 반납예정 2027-01-03 (장당 · 대출일 2026-12-13)
+  { title: "크리스마스 타일", author: "김금희", translator: "", publisher: "창비", pubYear: "2022", callNo: "813.7-ㄱ678ㅋ", isbn: "9788936438890", library: "평택시립장당도서관", loanDate: "2026-12-13", dueDate: "2027-01-03", account: "일반" },
+  // ── 일반 · 반납예정 2027-01-05 (오성 · 대출일 2026-12-15)
+  { title: "뒷모습 지워지고도 한참을", author: "손세실리아", translator: "", publisher: "아시아", pubYear: "2026", callNo: "811.7-ㅅ464ㄷ", isbn: "9791156628217", library: "평택시립오성도서관", loanDate: "2026-12-15", dueDate: "2027-01-05", account: "일반" },
+  // ── 일반 · 반납예정 2027-01-09 (안중 · 대출일 2026-12-18)
+  { title: "구약의 눈으로 바라본 예수의 복음", author: "송민원", translator: "", publisher: "복있는사람", pubYear: "2026", callNo: "233.1-ㅅ542ㄱ", isbn: "9791170833574", library: "평택시립안중도서관", loanDate: "2026-12-18", dueDate: "2027-01-09", account: "일반" },
+  // ── 일반 · 반납예정 2027-01-13 (비전 · 대출일 2026-12-23)
+  { title: "아시시의 성 프란치스코", author: "G. K. 체스터턴", translator: "김은옥", publisher: "파람북", pubYear: "2026", callNo: "238.2099-ㅊ272ㅇ", isbn: "9791172741129", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-01-13", account: "일반" },
+  { title: "이러다 100살까지 살면 어떡하냐?", author: "김수동", translator: "", publisher: "생각비행", pubYear: "2026", callNo: "818-ㄱ787ㅇ", isbn: "9791124843093", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-01-13", account: "일반" },
+  { title: "비전도서관 도서가방", author: "", translator: "", publisher: "비전도서관", pubYear: "2021", callNo: "가방 050-50", isbn: "", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-01-13", account: "일반" },
+  // ── VIP · 반납예정 2027-04-02 (14권 · 대출일 2026-12-23)
+  { title: "영혼의 기도", author: "P. T. 포사이스", translator: "이길상", publisher: "복있는사람", pubYear: "2026", callNo: "", isbn: "9791170833468", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "52헤르츠 고래들", author: "마치다 소노코", translator: "전화영", publisher: "직선과곡선", pubYear: "2022", callNo: "", isbn: "9791190187237", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "일의 기쁨과 슬픔", author: "장류진", translator: "", publisher: "창비", pubYear: "2019", callNo: "", isbn: "9788936438036", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "하나님 나라의 스캔들", author: "달라스 윌라드", translator: "노종문", publisher: "복 있는 사람", pubYear: "2025", callNo: "", isbn: "9791170832393", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "아바", author: "이블린 언더힐", translator: "황윤하", publisher: "비아", pubYear: "2026", callNo: "", isbn: "9791199437685", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "해인의 바다", author: "이해인", translator: "", publisher: "가톨릭출판사", pubYear: "2026", callNo: "", isbn: "9788932119878", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "은혜란 무엇인가", author: "김형태", translator: "", publisher: "IVP", pubYear: "2026", callNo: "", isbn: "9788932824031", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "말랑말랑한 힘", author: "함민복", translator: "", publisher: "문학세계사", pubYear: "2022", callNo: "", isbn: "9788970755403", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "선한 사마리아인의 목적지", author: "서진교", translator: "", publisher: "세움북스", pubYear: "2025", callNo: "", isbn: "9791193996560", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "저도 환율은 어렵습니다만", author: "송인창, 성진규", translator: "", publisher: "바틀비", pubYear: "2021", callNo: "", isbn: "9791197092633", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "룻과 함께 아모르 파티", author: "구미정", translator: "", publisher: "비아토르", pubYear: "2026", callNo: "", isbn: "9791194216490", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "의심 후에", author: "A. J. 스워보다", translator: "송동민", publisher: "성서유니온", pubYear: "2026", callNo: "", isbn: "9788932550800", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "유에서 유", author: "오은", translator: "", publisher: "문학과지성사", pubYear: "2016", callNo: "", isbn: "9788932028842", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  { title: "제주 동쪽", author: "한진오", translator: "", publisher: "21세기북스", pubYear: "2021", callNo: "", isbn: "9788950995300", library: "평택시립비전도서관", loanDate: "2026-12-23", dueDate: "2027-04-02", account: "VIP" },
+  // ── VIP · 반납예정 2027-04-08 (5권 · 대출일 2026-12-29)
+  { title: "전략적 편지쓰기", author: "엔도 슈사쿠", translator: "천채정", publisher: "쌤앤파커스", pubYear: "2007", callNo: "서고 802.6-ㅇ329ㅈ", isbn: "9788992647045", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08", account: "VIP" },
+  { title: "〈침묵〉의 소리", author: "엔도 슈사쿠", translator: "김승철", publisher: "동연", pubYear: "2016", callNo: "834-ㅇ329ㅊ", isbn: "9788964473252", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08", account: "VIP" },
+  { title: "엔도 슈사쿠 단편 선집", author: "엔도 슈사쿠", translator: "이평춘", publisher: "어문학사", pubYear: "2015", callNo: "830.81-ㅇ329ㅇ", isbn: "9788961843744", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08", account: "VIP" },
+  { title: "엔도 슈사쿠의 문학 강의", author: "엔도 슈사쿠", translator: "송태욱", publisher: "포이에마", pubYear: "2018", callNo: "834-ㅅ654ㅇ", isbn: "9791158090807", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08", account: "VIP" },
+  { title: "의젓한 사람들", author: "김지수", translator: "", publisher: "양양하다", pubYear: "2025", callNo: "818-ㄱ938아", isbn: "9791199219502", library: "평택시립비전도서관", loanDate: "2026-12-29", dueDate: "2027-04-08", account: "VIP" }
 ];
 
 let state = {
@@ -1445,6 +1467,7 @@ let state = {
   ownedFormat: 'all',
   ownedQuery: '',
   newSub: 'new',
+  loanAccount: 'all',
   newQuery: '',
   owned: [],
   logs: [],
@@ -2282,7 +2305,7 @@ function newCardHtml(list, idx) {
   const ddayDiff = isLoan ? loanDdayDiff(b.dueDate) : null;
   const cover = v.cover
     ? `<img src="${esc(v.cover)}" alt="${esc(b.title)} 표지" loading="lazy" onerror="this.style.display='none'">`
-    : `<span>${v.isBokjip ? '표지<br>출간예정' : (v.m ? '표지 없음' : '불러오는 중')}</span>`;
+    : `<span>${v.isBokjip ? '표지<br>출간예정' : (isLoan || v.m ? '표지 없음' : '불러오는 중')}</span>`;
   const infoBits = [];
   if (!isLoan) {
     if (v.pubDate) infoBits.push(esc(v.pubDate));
@@ -2297,7 +2320,7 @@ function newCardHtml(list, idx) {
     : (v.isBokjip
       ? `<div class="new-badge-col"><span class="tag blue">${esc(b.category || '')}</span><span class="tag reading">${esc(b.status || '2027 출간예정')}</span></div>`
       : (isLoan
-        ? `<span class="tag dday${loanDdayClass(ddayDiff)}">${loanDdayLabel(ddayDiff)}</span>`
+        ? `<div class="new-badge-col"><span class="tag dday${loanDdayClass(ddayDiff)}">${loanDdayLabel(ddayDiff)}</span><span class="tag ${b.account === 'VIP' ? 'acct-vip' : 'acct-gen'}">${esc(b.account || 'VIP')}</span></div>`
         : `<div class="new-price">${Number(b.price || 0).toLocaleString('ko-KR')}원</div>`));
   return `<div class="new-card" onclick="openNewDetail('${list}', ${idx})">
     <div class="new-card-main">
@@ -2347,6 +2370,7 @@ window.openNewDetail = function(list, idx) {
   const desc = String(v.desc || '').trim();
   const ddayDiff = isLoan ? loanDdayDiff(b.dueDate) : null;
   const rows = isLoan ? [
+    ['구분', b.account || 'VIP'],
     ['저자', v.author],
     ['역자', v.translator],
     ['출판사', v.publisher],
@@ -2376,7 +2400,7 @@ window.openNewDetail = function(list, idx) {
   const srcLine = isBokjip
     ? '복 있는 사람 2027년 출간 예정 목록 (2026-12-30 전달)'
     : (isLoan
-      ? '평택시립도서관 대출현황 간편조회 (' + fmtDotDate(LOAN_BASIS_DATE) + ' 기준) · 서지정보 일부 도서관 정보나루'
+      ? '평택시립도서관 대출현황 (비전 VIP 간편조회 + 일반 내서재 조회, ' + fmtDotDate(LOAN_BASIS_DATE) + ' 기준) · 서지정보 평택시립도서관 상세검색'
       : (srcParts.length
         ? srcParts.join(' + ')
         : (v.m && v.m.msg ? '찾지 못했어요 (' + v.m.msg + ')' : '아직 불러오지 못했어요.')));
@@ -2386,14 +2410,14 @@ window.openNewDetail = function(list, idx) {
       <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
     </div>
     <div class="new-detail-top">
-      <div class="new-detail-cover ${v.cover ? 'has-img' : ''}" ${v.cover ? `onclick="openNewCover('${listId}', ${idx})"` : ''}>${v.cover ? `<img src="${esc(v.cover)}" alt="${esc(b.title)} 표지">` : (isBokjip ? '표지 준비중' : (v.m ? '표지 없음' : '불러오는 중'))}</div>
+      <div class="new-detail-cover ${v.cover ? 'has-img' : ''}" ${v.cover ? `onclick="openNewCover('${listId}', ${idx})"` : ''}>${v.cover ? `<img src="${esc(v.cover)}" alt="${esc(b.title)} 표지">` : (isBokjip ? '표지 준비중' : (isLoan || v.m ? '표지 없음' : '불러오는 중'))}</div>
       <div class="new-detail-rows">
         ${rows.map(([k, val]) => `<div class="new-detail-row"><span class="k">${esc(k)}</span><span class="v">${esc(val)}</span></div>`).join('')}
       </div>
     </div>
     ${isIlwol ? `<div class="new-detail-box"><div class="k">📍 평택시립도서관 소장 현황 (2026-12-29 기준)</div><div class="v">${esc(b.library)}</div></div>` : ''}
     ${isLoan ? `<div class="loan-info-box">
-      <div class="k">📅 대출 정보 <span class="basis-badge">${fmtDotDate(LOAN_BASIS_DATE)} 기준</span></div>
+      <div class="k">📅 대출 정보 <span class="basis-badge">${fmtDotDate(LOAN_BASIS_DATE)} 기준</span> <span class="tag ${b.account === 'VIP' ? 'acct-vip' : 'acct-gen'}">${esc(b.account || 'VIP')}</span></div>
       <div class="v">대출일 <b>${esc(fmtDotDate(b.loanDate))}</b> · 반납예정일 <b>${esc(fmtDotDate(b.dueDate))}</b> · <span class="tag dday${loanDdayClass(ddayDiff)}">${loanDdayLabel(ddayDiff)}</span></div>
       <div class="v" style="font-size:12px;font-weight:500;color:var(--ink-2);">소장 도서관: ${esc(b.library || '')}${b.callNo ? ' · 청구기호 ' + esc(b.callNo) : ''}</div>
     </div>` : ''}
@@ -2420,17 +2444,36 @@ function renderNewTab() {
   const isLoan = listId === 'loans';
   document.querySelectorAll('#newSubGroup .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.newSub));
   const q = norm(state.newQuery);
+  const loanAcct = state.loanAccount || 'all';
   const srcRow = document.getElementById('newSourceRow');
   const searchEl = document.getElementById('newSearch');
   const cont = document.getElementById('newContainer');
   if (!srcRow || !cont) return;
+  const acctEl = document.getElementById('loanAcctGroup');
+  if (acctEl) {
+    acctEl.classList.toggle('show', isLoan);
+    if (isLoan) {
+      const vips = LOAN_BOOKS.filter(b => (b.account || 'VIP') === 'VIP').length;
+      const gens = LOAN_BOOKS.length - vips;
+      const acctLabels = { all: `전체 (${LOAN_BOOKS.length})`, VIP: `VIP (${vips})`, '일반': `일반 (${gens})` };
+      acctEl.querySelectorAll('.seg-btn').forEach(b => {
+        b.textContent = acctLabels[b.dataset.acct] || b.textContent;
+        b.classList.toggle('active', b.dataset.acct === loanAcct);
+      });
+    }
+  }
+  const loanSubBtn = document.querySelector('#newSubGroup .seg-btn[data-sub="loans"]');
+  if (loanSubBtn) loanSubBtn.textContent = `대출중 (${LOAN_BOOKS.length})`;
   renderCatalogBar();
   const arr = catalogItems(listId);
   const hay = (b, i) => {
     const v = catalogView(listId, i);
-    return norm([b.title, b.author, b.translator || '', b.publisher || '', b.desc || '', b.status || '', b.library || '', b.category || '', b.note || '', b.callNo || '', b.isbn || '', b.pubYear || '', v ? [v.publisher, v.pubDate, v.isbn, v.desc].join(' ') : ''].join(' '));
+    return norm([b.title, b.author, b.translator || '', b.publisher || '', b.desc || '', b.status || '', b.library || '', b.category || '', b.note || '', b.callNo || '', b.isbn || '', b.pubYear || '', b.account || '', v ? [v.publisher, v.pubDate, v.isbn, v.desc].join(' ') : ''].join(' '));
   };
-  const items = arr.map((b, i) => ({ b, i })).filter(({ b, i }) => !q || hay(b, i).includes(q));
+  const items = arr.map((b, i) => ({ b, i })).filter(({ b, i }) => {
+    if (isLoan && loanAcct !== 'all' && (b.account || 'VIP') !== loanAcct) return false;
+    return !q || hay(b, i).includes(q);
+  });
   if (isIlwol) {
     searchEl.placeholder = '일월구독서회 검색 (제목·저자·출판사·소장처, 띄어쓰기 무시)';
     srcRow.innerHTML = `<div class="new-source-line">
@@ -2438,10 +2481,13 @@ function renderNewTab() {
       <span class="brand-sub">평택시립도서관 소장 현황 · 2026-12-29 기준</span>
     </div>`;
   } else if (isLoan) {
+    const vips = LOAN_BOOKS.filter(b => (b.account || 'VIP') === 'VIP').length;
+    const gens = LOAN_BOOKS.length - vips;
+    const shown = (q || loanAcct !== 'all') ? ` · 표시 ${items.length}권` : '';
     searchEl.placeholder = '대출중 검색 (제목·저자·출판사·청구기호, 띄어쓰기 무시)';
     srcRow.innerHTML = `<div class="new-source-line">
-      <span class="new-source-text"><span class="basis-badge">${fmtDotDate(LOAN_BASIS_DATE)} 기준</span> 평택시립비전도서관 대출중 <b>${LOAN_BOOKS.length}권</b> · 반납예정일순${q ? ` · 검색 ${items.length}권` : ''}</span>
-      <span class="brand-sub">평택시립도서관 간편조회 · 연체 없음</span>
+      <span class="new-source-text"><span class="basis-badge">${fmtDotDate(LOAN_BASIS_DATE)} 기준</span> 평택시립도서관 대출중 <b>${LOAN_BOOKS.length}권</b> · VIP ${vips} · 일반 ${gens} · 반납예정일순${shown}</span>
+      <span class="brand-sub">비전 VIP 간편조회 + 일반 내서재 조회 · 연체 없음</span>
     </div>`;
   } else if (isBokjip) {
     searchEl.placeholder = '복집 2027 검색 (제목·저자·분류·특징, 띄어쓰기 무시)';
@@ -2484,7 +2530,7 @@ window.addNewBookToOwned = function(src, idx) {
     const note = '복 있는 사람 2027년 출간 예정 (복집) · ' + (b.category || '') + (b.note ? ' · ' + b.note : '');
     description = note;
   } else if (isLoan) {
-    description = '평택시립도서관 대출 도서 (' + fmtDotDate(LOAN_BASIS_DATE) + ' 기준)\n대출일 ' + fmtDotDate(b.loanDate) + ' · 반납예정 ' + fmtDotDate(b.dueDate) + ' · ' + (b.library || '') + (b.callNo ? ' · 청구기호 ' + b.callNo : '');
+    description = '평택시립도서관 대출 도서 (' + fmtDotDate(LOAN_BASIS_DATE) + ' 기준 · ' + (b.account || 'VIP') + ')\n대출일 ' + fmtDotDate(b.loanDate) + ' · 반납예정 ' + fmtDotDate(b.dueDate) + ' · ' + (b.library || '') + (b.callNo ? ' · 청구기호 ' + b.callNo : '');
   } else if (!description) {
     description = b.desc || '';
   }
@@ -3025,8 +3071,15 @@ document.querySelectorAll('#newSubGroup .seg-btn').forEach(btn => {
   btn.onclick = () => {
     state.newSub = btn.dataset.sub;
     state.newQuery = '';
+    if (btn.dataset.sub !== 'loans') state.loanAccount = 'all';
     const s = document.getElementById('newSearch');
     if (s) s.value = '';
+    renderNewTab();
+  };
+});
+document.querySelectorAll('#loanAcctGroup .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    state.loanAccount = btn.dataset.acct;
     renderNewTab();
   };
 });
