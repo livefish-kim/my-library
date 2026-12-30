@@ -491,8 +491,13 @@
   .tag.reading { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
   .tag.blue { background: var(--blue-soft); color: var(--blue); border-color: var(--blue); }
 
-  /* 신간도서 · 일월구독서회 (v24) */
-  #newSubGroup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 신간도서 · 일월구독서회 · 복집 2027 (v24 → v26) */
+  #newSubGroup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  #newSubGroup .seg-btn { display: flex; align-items: center; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 11px; letter-spacing: -0.04em; min-width: 0; }
+  #newSubGroup .seg-count { font-size: 10px; font-weight: 700; letter-spacing: 0; opacity: 0.75; }
+  .new-badge-col { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: 0 0 auto; }
+  .new-badge-col .tag { font-size: 10.5px; padding: 2px 6px; }
+  @media (max-width: 359px) { #newSubGroup .seg-btn { font-size: 10px; } #newSubGroup .seg-count { font-size: 9px; } }
   .new-source-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .new-source-text { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
   .new-source-link { font-size: 12.5px; color: var(--accent); font-weight: 700; text-decoration: none; border-bottom: 1px solid var(--accent); line-height: 1.4; }
@@ -1010,7 +1015,7 @@
 <div class="app">
   <header class="topbar">
     <div class="brand-row">
-      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v25</span></div>
+      <div class="brand-title">📖 나의 도서관 <span style="font-size:11px;font-weight:500;color:var(--ink-3);">v26</span></div>
       <div class="brand-sub" id="topSummary">완독 0 · 소장 0</div>
     </div>
     <nav class="main-tabs" role="tablist">
@@ -1147,8 +1152,9 @@
     <section id="panel-new" class="panel">
       <div class="card filter-bar">
         <div class="seg-group" id="newSubGroup">
-          <button class="seg-btn active" data-sub="new" type="button">신간도서 (24)</button>
-          <button class="seg-btn" data-sub="ilwol" type="button">일월구독서회 (14)</button>
+          <button class="seg-btn active" data-sub="new" type="button">신간도서 <span class="seg-count">24</span></button>
+          <button class="seg-btn" data-sub="ilwol" type="button">일월구독서회 <span class="seg-count">14</span></button>
+          <button class="seg-btn" data-sub="bokjip" type="button">복집 2027 <span class="seg-count">30</span></button>
         </div>
         <div id="newMetaBar"></div>
         <div id="newSourceRow"></div>
@@ -1344,6 +1350,46 @@ const ILWOL_BOOKS = [
 const ILWOL_BOOKS_SEED = {
   "신의 아이 신들의 아이": { isbn: "9788961840989", pubDate: "2010-04-20", pages: 208, cover: "https://image.aladin.co.kr/product/683/49/cover500/8961840983_1.jpg" }
 };
+
+/* ---------- v26: 복 있는 사람 2027년 출간 예정 30종 (복집) — 2026-12-30 재균 님 전달 목록 ---------- */
+const BOKJIP_2027_BOOKS = [
+  // 첫 책
+  { title: "나의 교회에게", author: "디트리히 본회퍼", translator: "", publisher: "복 있는 사람", category: "첫 책", note: "앤솔로지 두 번째 책 · 교회 주제 100편", status: "2027 출간예정" },
+  // 오랫동안 곁에 둘 대작
+  { title: "조나단 에드워즈 스터디 바이블", author: "조나단 에드워즈", translator: "", publisher: "복 있는 사람", category: "대작", note: "WJE 엄선 · 약 2,000쪽", status: "2027 출간예정" },
+  { title: "프레더릭 브루너 마태복음 주석", author: "프레더릭 브루너", translator: "", publisher: "복 있는 사람", category: "대작", note: "약 2,000쪽", status: "2027 출간예정" },
+  { title: "신학하는 이들이 꼭 알아야 할 철학 개념 153", author: "김동규, 윤동민, 이재환, 이종환", translator: "", publisher: "복 있는 사람", category: "대작", note: "약 1,200쪽 · 철학 개념 153", status: "2027 출간예정" },
+  // 기대할 만한 국내 저자들
+  { title: "헬라어의 시간 2", author: "김선용", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "『헬라어의 시간』 후속 2권", status: "2027 출간예정" },
+  { title: "히브리어의 시간 2", author: "송민원", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "『하나님의 얼굴들』 저자 · 『히브리어의 시간』 후속 2권", status: "2027 출간예정" },
+  { title: "라틴어의 시간", author: "양성현", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "라틴어로 읽는 신학 언어", status: "2027 출간예정" },
+  { title: "잠언의 언어들", author: "김기석", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "잠언을 '언어들'로 읽는 책", status: "2027 출간예정" },
+  { title: "복음의 언어들", author: "김기석", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "복음을 '언어들'로 읽는 책", status: "2027 출간예정" },
+  { title: "세속 시대에 그리스도인으로 산다는 것", author: "강영안", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "세속 시대의 그리스도인 삶", status: "2027 출간예정" },
+  { title: "성장하는 설교자, 성장하는 교회", author: "박영호", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "설교자와 교회의 성장", status: "2027 출간예정" },
+  { title: "하나님을 만나다", author: "이정규", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "이정규 저자 신간", status: "2027 출간예정" },
+  { title: "구원론", author: "박영돈", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "구원에 관한 신학", status: "2027 출간예정" },
+  { title: "나의 사도행전", author: "정갑신", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "정갑신 저자 신간", status: "2027 출간예정" },
+  { title: "사도행전 주해서", author: "박영호", translator: "", publisher: "복 있는 사람", category: "국내 저자", note: "사도행전 해설서", status: "2027 출간예정" },
+  // 믿고 읽는 해외 저작들
+  { title: "And God Spoke to Abraham", author: "플레밍 러틀리지", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "구약 설교집", status: "2027 출간예정" },
+  { title: "그리스도교 사상사 (새번역)", author: "폴 틸리히", translator: "김정형", publisher: "복 있는 사람", category: "해외 저자", note: "새번역 · 김정형 옮김", status: "2027 출간예정" },
+  { title: "How (Not) to Be Secular", author: "제임스 K. A. 스미스", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "해외 저작 번역 신간", status: "2027 출간예정" },
+  { title: "Solidarity", author: "로완 윌리엄스", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "해외 저작 번역 신간", status: "2027 출간예정" },
+  { title: "Rethinking Christianity", author: "알리스터 맥그래스", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "해외 저작 번역 신간", status: "2027 출간예정" },
+  { title: "The Basics of Reformed Preaching", author: "조엘 비키", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "해외 저작 번역 신간", status: "2027 출간예정" },
+  { title: "God of All Promises", author: "월터 브루그만", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "해외 저작 번역 신간", status: "2027 출간예정" },
+  { title: "All Things Considered", author: "월터 브루그만", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "해외 저작 번역 신간", status: "2027 출간예정" },
+  { title: "Finally Home", author: "데인 오틀런드", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "해외 저작 번역 신간", status: "2027 출간예정" },
+  { title: "모두를 위한 교회사 1", author: "캐빈 드영", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "원서: Church History for Everyone", status: "2027 출간예정" },
+  { title: "마이클 레가스피 욥기 주석", author: "마이클 레가스피", translator: "", publisher: "복 있는 사람", category: "해외 저자", note: "원서: Job, Commentaries for Christian Formation Series", status: "2027 출간예정" },
+  // 성서와 일상을 새로 읽는 문학 에세이
+  { title: "Holy the Firm", author: "애니 딜라드", translator: "", publisher: "복 있는 사람", category: "문학·에세이", note: "애니 딜라드의 Holy the Firm", status: "2027 출간예정" },
+  { title: "우리는 삶에 대해 이야기했다", author: "문지혁", translator: "", publisher: "복 있는 사람", category: "문학·에세이", note: "문지혁의 삶 이야기 에세이", status: "2027 출간예정" },
+  // 그림으로 만나는 고전
+  { title: "천로 역정 (그래픽 노블)", author: "존 번연", translator: "", publisher: "복 있는 사람", category: "그림 고전", note: "『천로 역정』을 그래픽 노블로", status: "2027 출간예정" },
+  { title: "만화 기독교 강요", author: "존 칼뱅 원작", translator: "", publisher: "복 있는 사람", category: "그림 고전", note: "존 칼뱅 『기독교 강요』를 만화로", status: "2027 출간예정" }
+];
 
 let state = {
   tab: 'log',
@@ -1947,10 +1993,10 @@ function saveCatalogMeta() {
   try { localStorage.setItem(CATALOG_META_KEY, JSON.stringify(catalogMeta)); }
   catch (e) { toast('책 정보 저장 공간이 부족해요.'); }
 }
-function catalogItems(list) { return list === 'ilwol' ? ILWOL_BOOKS : NEW_BOOKS; }
+function catalogItems(list) { return list === 'ilwol' ? ILWOL_BOOKS : (list === 'bokjip' ? BOKJIP_2027_BOOKS : NEW_BOOKS); }
 function catalogKey(list, title) { return list + '|' + norm(title); }
 function catalogEntry(list, b) { return b ? (catalogMeta[catalogKey(list, b.title)] || null) : null; }
-function catalogSeed(list, title) { const map = list === 'ilwol' ? ILWOL_BOOKS_SEED : NEW_BOOKS_SEED; return (map && map[title]) || null; }
+function catalogSeed(list, title) { const map = list === 'ilwol' ? ILWOL_BOOKS_SEED : (list === 'new' ? NEW_BOOKS_SEED : null); return (map && map[title]) || null; }
 function catalogD4lKey() { return (localStorage.getItem('lib_d4l_key_v1') || '').trim(); }
 function catalogGeminiKey() { return (localStorage.getItem('lib_gemini_key_v1') || '').trim(); }
 const catalogSleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1971,10 +2017,11 @@ function catalogView(list, idx) {
   const seed = catalogSeed(list, b.title);
   const py = splitPubYear(b.publisher);
   const isIlwol = list === 'ilwol';
+  const isBokjip = list === 'bokjip';
   // 일월구독서회는 정보나루 조회값 우선, 신간도서는 목록 기본 서지(최신 판본) 우선
   const pick = (apiVal, seedVal) => (isIlwol ? (apiVal || seedVal) : (seedVal || apiVal));
   return {
-    b, m, ok, seed, isIlwol,
+    b, m, ok, seed, isIlwol, isBokjip,
     author: (b.author || '').trim() || (ok && ok.author) || '',
     translator: (b.translator || '').trim() || (ok && ok.translator) || '',
     publisher: py.name || (ok && ok.publisher) || '',
@@ -1982,7 +2029,7 @@ function catalogView(list, idx) {
     isbn: pick(ok && ok.isbn, seed && seed.isbn) || '',
     pages: pick(ok && ok.pages, seed && seed.pages) || 0,
     cover: pick(ok && ok.cover, seed && seed.cover) || '',
-    desc: (ok && ok.description) || (isIlwol ? '' : (b.desc || '')) || ''
+    desc: (ok && ok.description) || (isBokjip ? (b.note || '') : (isIlwol ? '' : (b.desc || ''))) || ''
   };
 }
 
@@ -2049,6 +2096,11 @@ async function lookupCatalogMeta(list, b) {
 function renderCatalogBar() {
   const bar = document.getElementById('newMetaBar');
   if (!bar) return;
+  // v26: 복집 2027(출간예정)은 정보나루 자동 조회 대상이 아니라 안내 문구만 보여 준다
+  if (state.newSub === 'bokjip') {
+    bar.innerHTML = `<div class="new-meta-bar"><span class="meta-status">📅 복 있는 사람 2027년 출간 예정 ${BOKJIP_2027_BOOKS.length}종 · 아직 출간 전이라 표지·쪽수·정가는 출간 후에 채워져요.</span></div>`;
+    return;
+  }
   const list = state.newSub === 'ilwol' ? 'ilwol' : 'new';
   const items = catalogItems(list);
   const total = items.length;
@@ -2087,6 +2139,7 @@ function renderCatalogBar() {
 }
 
 function startCatalogLoad(list) {
+  if (list === 'bokjip') return; // v26: 복집 2027(출간예정)은 자동 조회하지 않음
   list = list === 'ilwol' ? 'ilwol' : 'new';
   if (!catalogD4lKey()) { renderCatalogBar(); return; }
   if (catalogQueue.busy) {
@@ -2158,7 +2211,7 @@ function newCardHtml(list, idx) {
   const added = isTitleInOwned(b.title);
   const cover = v.cover
     ? `<img src="${esc(v.cover)}" alt="${esc(b.title)} 표지" loading="lazy" onerror="this.style.display='none'">`
-    : `<span>${v.m ? '표지 없음' : '불러오는 중'}</span>`;
+    : `<span>${v.isBokjip ? '표지<br>출간예정' : (v.m ? '표지 없음' : '불러오는 중')}</span>`;
   const infoBits = [];
   if (v.pubDate) infoBits.push(esc(v.pubDate));
   if (v.pages) infoBits.push(v.pages + '쪽');
@@ -2168,7 +2221,9 @@ function newCardHtml(list, idx) {
   const longDesc = desc.length > 84;
   const badge = v.isIlwol
     ? `<span class="tag ${b.status === '비치중' ? 'done' : (b.status === 'VIP 대출중' ? 'blue' : 'reading')}" style="flex:0 0 auto;">${esc(b.status)}</span>`
-    : `<div class="new-price">${Number(b.price || 0).toLocaleString('ko-KR')}원</div>`;
+    : (v.isBokjip
+      ? `<div class="new-badge-col"><span class="tag blue">${esc(b.category || '')}</span><span class="tag reading">${esc(b.status || '2027 출간예정')}</span></div>`
+      : `<div class="new-price">${Number(b.price || 0).toLocaleString('ko-KR')}원</div>`);
   return `<div class="new-card" onclick="openNewDetail('${list}', ${idx})">
     <div class="new-card-main">
       <div class="new-cover ${v.cover ? 'has-img' : ''}" onclick="event.stopPropagation(); openNewCover('${list}', ${idx})">${cover}</div>
@@ -2205,10 +2260,11 @@ window.openNewDetail = function(list, idx) {
   const v = catalogView(list, idx);
   if (!v) return;
   const b = v.b;
-  const listId = list === 'ilwol' ? 'ilwol' : 'new';
+  const listId = list === 'ilwol' ? 'ilwol' : (list === 'bokjip' ? 'bokjip' : 'new');
   const body = document.getElementById('detailModalBody');
   if (!body) return;
   const isIlwol = listId === 'ilwol';
+  const isBokjip = listId === 'bokjip';
   const added = isTitleInOwned(b.title);
   const desc = String(v.desc || '').trim();
   const rows = [
@@ -2218,8 +2274,9 @@ window.openNewDetail = function(list, idx) {
     ['발행일', v.pubDate],
     ['쪽수', v.pages ? v.pages + '쪽' : ''],
     ['ISBN', v.isbn],
-    isIlwol ? ['소장 상태', b.status] : ['정가', b.price ? Number(b.price).toLocaleString('ko-KR') + '원' : '']
-  ].filter(r => r[1]);
+    isIlwol ? ['소장 상태', b.status] : (isBokjip ? ['분류', b.category || ''] : ['정가', b.price ? Number(b.price).toLocaleString('ko-KR') + '원' : '']),
+    isBokjip ? ['출간', b.status || '2027 출간예정'] : null
+  ].filter(r => r && r[1]);
   const srcParts = [];
   if (v.seed) srcParts.push('목록 기본 서지 (알라딘 2026-12-29 조회)');
   if (v.ok) {
@@ -2227,24 +2284,26 @@ window.openNewDetail = function(list, idx) {
     if (!v.seed && v.ok.publisher && v.publisher && !publisherMatches(v.ok.publisher, v.publisher)) apiLine += ' · ' + v.ok.publisher + ' 판본 기준';
     srcParts.push(apiLine);
   }
-  const srcLine = srcParts.length
-    ? srcParts.join(' + ')
-    : (v.m && v.m.msg ? '찾지 못했어요 (' + v.m.msg + ')' : '아직 불러오지 못했어요.');
+  const srcLine = isBokjip
+    ? '복 있는 사람 2027년 출간 예정 목록 (2026-12-30 전달)'
+    : (srcParts.length
+      ? srcParts.join(' + ')
+      : (v.m && v.m.msg ? '찾지 못했어요 (' + v.m.msg + ')' : '아직 불러오지 못했어요.'));
   body.innerHTML = `
     <div class="modal-head">
       <h3 class="modal-title">📖 ${esc(b.title)}</h3>
       <button class="btn sm" onclick="closeModal('detailModal')">닫기</button>
     </div>
     <div class="new-detail-top">
-      <div class="new-detail-cover ${v.cover ? 'has-img' : ''}" ${v.cover ? `onclick="openNewCover('${listId}', ${idx})"` : ''}>${v.cover ? `<img src="${esc(v.cover)}" alt="${esc(b.title)} 표지">` : (v.m ? '표지 없음' : '불러오는 중')}</div>
+      <div class="new-detail-cover ${v.cover ? 'has-img' : ''}" ${v.cover ? `onclick="openNewCover('${listId}', ${idx})"` : ''}>${v.cover ? `<img src="${esc(v.cover)}" alt="${esc(b.title)} 표지">` : (isBokjip ? '표지 준비중' : (v.m ? '표지 없음' : '불러오는 중'))}</div>
       <div class="new-detail-rows">
         ${rows.map(([k, val]) => `<div class="new-detail-row"><span class="k">${esc(k)}</span><span class="v">${esc(val)}</span></div>`).join('')}
       </div>
     </div>
     ${isIlwol ? `<div class="new-detail-box"><div class="k">📍 평택시립도서관 소장 현황 (2026-12-29 기준)</div><div class="v">${esc(b.library)}</div></div>` : ''}
     <div class="new-detail-box">
-      <div class="k">책 소개</div>
-      <div class="v">${desc ? esc(desc).replace(/\n/g, '<br>') : `<span style="color:var(--ink-3);">${v.m ? '책 소개가 아직 없어요.' : '책 소개를 불러오는 중이에요.'}</span>`}</div>
+      <div class="k">${isBokjip ? '특징' : '책 소개'}</div>
+      <div class="v">${desc ? esc(desc).replace(/\n/g, '<br>') : `<span style="color:var(--ink-3);">${isBokjip ? '출간 후 공개 예정이에요.' : (v.m ? '책 소개가 아직 없어요.' : '책 소개를 불러오는 중이에요.')}</span>`}</div>
     </div>
     <div class="new-detail-box">
       <div class="k">서지 정보 출처</div>
@@ -2259,8 +2318,9 @@ window.openNewDetail = function(list, idx) {
 };
 
 function renderNewTab() {
-  const listId = state.newSub === 'ilwol' ? 'ilwol' : 'new';
+  const listId = state.newSub === 'ilwol' ? 'ilwol' : (state.newSub === 'bokjip' ? 'bokjip' : 'new');
   const isIlwol = listId === 'ilwol';
+  const isBokjip = listId === 'bokjip';
   document.querySelectorAll('#newSubGroup .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.newSub));
   const q = norm(state.newQuery);
   const srcRow = document.getElementById('newSourceRow');
@@ -2271,7 +2331,7 @@ function renderNewTab() {
   const arr = catalogItems(listId);
   const hay = (b, i) => {
     const v = catalogView(listId, i);
-    return norm([b.title, b.author, b.translator || '', b.publisher || '', b.desc || '', b.status || '', b.library || '', v ? [v.publisher, v.pubDate, v.isbn, v.desc].join(' ') : ''].join(' '));
+    return norm([b.title, b.author, b.translator || '', b.publisher || '', b.desc || '', b.status || '', b.library || '', b.category || '', b.note || '', v ? [v.publisher, v.pubDate, v.isbn, v.desc].join(' ') : ''].join(' '));
   };
   const items = arr.map((b, i) => ({ b, i })).filter(({ b, i }) => !q || hay(b, i).includes(q));
   if (isIlwol) {
@@ -2279,6 +2339,12 @@ function renderNewTab() {
     srcRow.innerHTML = `<div class="new-source-line">
       <span class="new-source-text">일월구독서회 · 엔도 슈사쿠 함께 읽기 <b>${ILWOL_BOOKS.length}권</b> · 매월 첫째 월요일 21:00${q ? ` · 검색 ${items.length}권` : ''}</span>
       <span class="brand-sub">평택시립도서관 소장 현황 · 2026-12-29 기준</span>
+    </div>`;
+  } else if (isBokjip) {
+    searchEl.placeholder = '복집 2027 검색 (제목·저자·분류·특징, 띄어쓰기 무시)';
+    srcRow.innerHTML = `<div class="new-source-line">
+      <span class="new-source-text">복 있는 사람 2027년 출간 예정 <b>${BOKJIP_2027_BOOKS.length}종</b> · 첫 책·대작·국내·해외·문학·그림 고전${q ? ` · 검색 ${items.length}종` : ''}</span>
+      <span class="brand-sub">2026-12-30 전달 목록 기준</span>
     </div>`;
   } else {
     searchEl.placeholder = '신간 검색 (제목·저자·역자·출판사·소개, 띄어쓰기 무시)';
@@ -2292,11 +2358,11 @@ function renderNewTab() {
   } else {
     cont.innerHTML = `<div class="book-list">${items.map(({ i }) => newCardHtml(listId, i)).join('')}</div>`;
   }
-  if (state.tab === 'new') startCatalogLoad(listId);
+  if (state.tab === 'new' && !isBokjip) startCatalogLoad(listId);
 }
 
 window.addNewBookToOwned = function(src, idx) {
-  const listId = src === 'ilwol' ? 'ilwol' : 'new';
+  const listId = src === 'ilwol' ? 'ilwol' : (src === 'bokjip' ? 'bokjip' : 'new');
   const list = catalogItems(listId);
   const b = list[Number(idx)];
   if (!b) return;
@@ -2304,11 +2370,15 @@ window.addNewBookToOwned = function(src, idx) {
   const v = catalogView(listId, idx);
   const ok = v.ok;
   const isIlwol = listId === 'ilwol';
+  const isBokjip = listId === 'bokjip';
   const color = COLORS[(state.owned.length + state.logs.length) % COLORS.length];
   let description = ok && ok.description ? ok.description : '';
   if (isIlwol) {
     const note = '일월구독서회 공동 도서 (엔도 슈사쿠 함께 읽기)\n평택시립도서관 소장 현황(2026-12-29): ' + b.library + ' [' + b.status + ']';
     description = description ? description + '\n\n' + note : note;
+  } else if (isBokjip) {
+    const note = '복 있는 사람 2027년 출간 예정 (복집) · ' + (b.category || '') + (b.note ? ' · ' + b.note : '');
+    description = note;
   } else if (!description) {
     description = b.desc || '';
   }
@@ -2330,7 +2400,7 @@ window.addNewBookToOwned = function(src, idx) {
     shelf: 'mine',
     status: 'unread',
     price: b.price || null,
-    recommendReason: isIlwol ? '일월구독서회 · 엔도 슈사쿠 함께 읽기 도서' : '복음과상황 434호 새 책 맛보기 (2026-12-28)'
+    recommendReason: isIlwol ? '일월구독서회 · 엔도 슈사쿠 함께 읽기 도서' : (isBokjip ? '복 있는 사람 2027년 출간 예정 도서 (복집)' : '복음과상황 434호 새 책 맛보기 (2026-12-28)')
   });
   if (v.cover) {
     if (!state.images[newId]) state.images[newId] = {};
