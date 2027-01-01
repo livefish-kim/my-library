@@ -1414,10 +1414,10 @@ const BOKJIP_2027_BOOKS = [
   { title: "만화 기독교 강요", author: "존 칼뱅 원작", translator: "", publisher: "복 있는 사람", category: "그림 고전", note: "존 칼뱅 『기독교 강요』를 만화로", status: "2027 출간예정" }
 ];
 
-/* ---------- v27: 평택시립도서관 대출중 25권 = 비전 VIP 19권 + 일반계정 6권 (2026-12-31 재확인 · 반납예정일순) ---------- */
+/* ---------- v27: 평택시립도서관 대출중 25권 = 비전 VIP 19권 + 일반계정 6권 (2027-01-01 재확인 · 반납예정일순) ---------- */
 /* 공개 저장소이므로 이름·회원번호·전화번호·카드번호 등 개인 식별정보는 넣지 않는다. 책 정보만. */
 /* account: "VIP" = 비전도서관 VIP 간편조회 / "일반" = 평택시립도서관 일반계정 내서재 대출현황 */
-const LOAN_BASIS_DATE = '2026-12-31';
+const LOAN_BASIS_DATE = '2027-01-01';
 const LOAN_BOOKS = [
   // ── 일반 · 반납예정 2027-01-03 (장당 · 대출일 2026-12-13)
   { title: "크리스마스 타일", author: "김금희", translator: "", publisher: "창비", pubYear: "2022", callNo: "813.7-ㄱ678ㅋ", isbn: "9788936438890", library: "평택시립장당도서관", loanDate: "2026-12-13", dueDate: "2027-01-03", account: "일반" },
@@ -2415,7 +2415,7 @@ window.openNewDetail = function(list, idx) {
         ${rows.map(([k, val]) => `<div class="new-detail-row"><span class="k">${esc(k)}</span><span class="v">${esc(val)}</span></div>`).join('')}
       </div>
     </div>
-    ${isIlwol ? `<div class="new-detail-box"><div class="k">📍 평택시립도서관 소장 현황 (2026-12-31 기준)</div><div class="v">${esc(b.library)}</div></div>` : ''}
+    ${isIlwol ? `<div class="new-detail-box"><div class="k">📍 평택시립도서관 소장 현황 (2027-01-01 기준)</div><div class="v">${esc(b.library)}</div></div>` : ''}
     ${isLoan ? `<div class="loan-info-box">
       <div class="k">📅 대출 정보 <span class="basis-badge">${fmtDotDate(LOAN_BASIS_DATE)} 기준</span> <span class="tag ${b.account === 'VIP' ? 'acct-vip' : 'acct-gen'}">${esc(b.account || 'VIP')}</span></div>
       <div class="v">대출일 <b>${esc(fmtDotDate(b.loanDate))}</b> · 반납예정일 <b>${esc(fmtDotDate(b.dueDate))}</b> · <span class="tag dday${loanDdayClass(ddayDiff)}">${loanDdayLabel(ddayDiff)}</span></div>
@@ -2478,7 +2478,7 @@ function renderNewTab() {
     searchEl.placeholder = '일월구독서회 검색 (제목·저자·출판사·소장처, 띄어쓰기 무시)';
     srcRow.innerHTML = `<div class="new-source-line">
       <span class="new-source-text">일월구독서회 · 엔도 슈사쿠 함께 읽기 <b>${ILWOL_BOOKS.length}권</b> · 매월 첫째 월요일 21:00${q ? ` · 검색 ${items.length}권` : ''}</span>
-      <span class="brand-sub">평택시립도서관 소장 현황 · 2026-12-31 기준</span>
+      <span class="brand-sub">평택시립도서관 소장 현황 · 2027-01-01 기준</span>
     </div>`;
   } else if (isLoan) {
     const vips = LOAN_BOOKS.filter(b => (b.account || 'VIP') === 'VIP').length;
@@ -2524,7 +2524,7 @@ window.addNewBookToOwned = function(src, idx) {
   const color = COLORS[(state.owned.length + state.logs.length) % COLORS.length];
   let description = ok && ok.description ? ok.description : '';
   if (isIlwol) {
-    const note = '일월구독서회 공동 도서 (엔도 슈사쿠 함께 읽기)\n평택시립도서관 소장 현황(2026-12-31): ' + b.library + ' [' + b.status + ']';
+    const note = '일월구독서회 공동 도서 (엔도 슈사쿠 함께 읽기)\n평택시립도서관 소장 현황(2027-01-01): ' + b.library + ' [' + b.status + ']';
     description = description ? description + '\n\n' + note : note;
   } else if (isBokjip) {
     const note = '복 있는 사람 2027년 출간 예정 (복집) · ' + (b.category || '') + (b.note ? ' · ' + b.note : '');
